@@ -7,3 +7,6 @@ tla/states/
 
 # pending a workflow-scoped gh token to push (gh auth refresh -s workflow)
 .github/workflows/ci.yml
+
+# local QA screenshots, not for publishing
+docs/.qa/
