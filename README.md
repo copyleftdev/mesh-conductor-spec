@@ -1,84 +1,60 @@
 # mesh-conductor-spec
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![spec](https://img.shields.io/badge/spec--only-no%20implementation-informational)](docs/prd/MCON-PRD-v0.1.md)
-[![TLA+](https://img.shields.io/badge/TLA%2B-TLC%20model%20checked-success)](tla/models.yaml)
-[![gates](https://img.shields.io/badge/gates-S1%E2%80%93S6%20green-success)](tools/check.py)
-[![milestone](https://img.shields.io/badge/milestone-M1-informational)](plans/M1.md)
+[![spec only](https://img.shields.io/badge/spec%20only-no%20code%20to%20run-informational)](docs/prd/MCON-PRD-v0.1.md)
+[![checked with TLA+](https://img.shields.io/badge/checked%20with-TLA%2B-success)](tla/models.yaml)
 
-A formal specification for **mesh-conductor**: a generic, domain-agnostic **self-healing
-control plane**. Given *N* nodes and a set of work-unit keys, it senses graded health via
-bounded gossip, maintains a deterministic owner map, grants time-bounded **fenced leases** so
-that **exactly one** node acts on each key, and — when a node fails — re-homes only the dead
-node's `O(K/N)` share and resumes it from a sealed log under a fresh fence.
+Keeping important work running when a computer dies, without ever letting two computers do the same job at once.
 
-This repository is the **specification, not the implementation**. An implementation *pins to*
-this spec and is diffed against its reference oracle. You plug a domain in through a tiny
-adapter (four things: a work-unit key, state externalize/replay, a side-effecting action +
-its idempotency key, and a health probe); everything hard — *who is alive, who owns what, who
-may act, who resumes the dead* — is solved once, below that line.
+## What this solves
 
-## Why it exists
+Some jobs can't stop, and can't be done twice: placing a trade, charging a card, updating the one record everyone trusts. If the machine handling that job crashes at 3am, something has to take over fast. The catch is the handoff. For a moment the old machine and its replacement can both think they're in charge, and that is where the quiet disasters come from: a double charge, a duplicate order, a record that two machines overwrite at the same time.
 
-Any system that is "a set of work-units, each needing exactly-one healthy owner, that must
-survive owner death without double-firing" has the same core. That core keeps reappearing
-(Erlang/OTP supervisors, virtual actors, durable execution, SWIM membership). mesh-conductor
-specifies a minimal version of it and **proves the two invariants that actually matter** with
-TLA+ before a line of implementation is written.
+mesh-conductor is a design for doing that handoff safely. One machine owns each job at a time. If it dies, another takes over within a known, bounded time and resumes from where it left off. Two machines are never both in charge of the same job, even when the network splits in half and neither side can see the other.
 
-## The two headline safety invariants
+This repo is the design, not the program. It is written and checked with a formal method (TLA+) and a simulator, so the safety promises are proven before anyone writes the real code. The actual implementation lives in its own repo and has to obey this spec.
 
-- **`AtMostOneLease`** — no two distinct nodes ever hold a valid, unexpired lease on the same
-  key (no split-brain double-execution).
-- **`NoOrphan`** — a key whose owner has crashed is re-leased within a bounded time after its
-  lease provably expires (no stranded work).
+## The two promises
 
-Supporting invariants: `FenceMonotone` (stale fence tokens are never accepted), `EpochMonotone`
-(a lower incarnation never overrides a higher — no zombie resurrection), `OwnerAgrees`
-(deterministic ownership at a membership epoch), `ActNeedsLease` (a side-effecting action
-requires a valid lease).
+Everything here exists to keep two things true, even while machines crash mid-job and the network misbehaves:
 
-The correctness margin is locked, not guessed: `lease_ttl > max_detection_latency + clock_skew`,
-derived to an exact rational in `requirements/calc.lock.json`, so a dead owner's lease cannot be
-re-granted before it is *provably* expired.
+- **One owner at a time.** A job is never run by two machines at once. (In the model: `AtMostOneLease`.)
+- **Nothing gets stranded.** When a machine dies, another picks up its jobs within a bounded time. (In the model: `NoOrphan`.)
 
-## Design — the contracts
+The margin behind the second promise is worked out exactly, not guessed: a dead machine's claim on a job always expires before anyone else is allowed to take it, by a provable gap.
 
-| Concern | RFC | Primitive |
-|---|---|---|
-| Membership / health / incarnation | [0001](docs/rfcs/RFC-0001-membership-gossip.md) | SWIM-style gossip — O(1) per node, O(N) msgs/round, O(log N) detection |
-| Ownership / routing | [0002](docs/rfcs/RFC-0002-rendezvous-ownership.md) | Rendezvous (HRW) hashing — deterministic owner, only O(K/N) keys move on failure |
-| Exactly-one-actor | [0003](docs/rfcs/RFC-0003-lease-fence.md) | Time-bounded lease + monotonic fence token |
-| Seamless failover | [0004](docs/rfcs/RFC-0004-state-handoff.md) | Sealed checkpoint + replayable log; idempotent actions |
-| The authority (CAP choice) | [0005](docs/rfcs/RFC-0005-quorum-cap.md) | CP quorum lease — minority partition goes unavailable rather than double-grant |
-| Verification | [0006](docs/rfcs/RFC-0006-reference-oracle.md) | Executable reference oracle, diffed against the TLA+ model |
+## How it works
 
-## Gates (spec-first, proven before implementation)
+You hand the system any kind of work through a small adapter: what a job is, how to save and resume its state, the action it performs plus an id that makes a repeat harmless, and a health check. From there it handles the hard parts the same way for every use case.
 
-`python3 tools/check.py` runs S1–S5; `python3 tools/mutations.py` runs S6; `make check` runs all.
+| The hard part | How it's handled |
+|---|---|
+| Notice a machine is sick or gone | lightweight gossip between machines ([RFC 0001](docs/rfcs/RFC-0001-membership-gossip.md)) |
+| Decide who owns each job | a shared formula every machine agrees on, so only one owner's share moves when one dies ([RFC 0002](docs/rfcs/RFC-0002-rendezvous-ownership.md)) |
+| Make sure only the owner acts | a time-limited claim with a one-way counter, so a stale machine's late action bounces ([RFC 0003](docs/rfcs/RFC-0003-lease-fence.md)) |
+| Resume cleanly after a crash | saved checkpoints plus actions that are safe to repeat ([RFC 0004](docs/rfcs/RFC-0004-state-handoff.md)) |
+| Decide who's in charge when the network splits | the minority side stops rather than risk two owners ([RFC 0005](docs/rfcs/RFC-0005-quorum-cap.md)) |
+| Prove the design is right | an executable model the real code is checked against ([RFC 0006](docs/rfcs/RFC-0006-reference-oracle.md)) |
 
-- **S1 schemas** — every object closed, every leaf bounded; `fixtures/good` validate, `fixtures/bad` rejected.
-- **S2 traceability** — PRD ↔ `requirements/mcon.yaml` ↔ `gates.yaml` ↔ RFCs ↔ `EVAL`, verbatim.
-- **S3 reference-oracle DST** — a seeded, partition-injecting simulator mirrors the TLA+ model over
-  hundreds of seeds and adversarial event orderings, asserting the safety conjuncts and requiring
-  the interesting states (failover, partition, fence-bump) to actually be reached (non-vacuity).
-- **S4 locked numbers** — margins derived exactly via `agent-calc`; never hand-edited.
-- **S5 TLC** — the `tla/models.yaml` matrix: the clean model **passes**; each *bug* config
-  **violates** one named invariant (proving it has teeth); each *witness* config refutes a
-  `No<Behavior>` invariant (proving reachability via TLC's counterexample).
-- **S6 mutations** — the gates are run against mutated specs; a mutation a gate accepts is a
-  blind gate. 18/18 mutations killed.
+The spec stays general on purpose. The same core fits a trading order-gateway, a web request router, a crawler, a job queue, or a fleet of sensors. You only write the small adapter.
 
-## Prerequisites
+## How it's checked
 
-- Python 3 with `pyyaml` and `jsonschema` (S1–S3).
-- `java` + `tla2tools.jar` for S5 (`export TLA_JAR=/path/to/tla2tools.jar`, default `~/.local/lib/tla2tools.jar`).
-- [`agent-calc`](https://github.com/copyleftdev/agent-calc) for S4 (exact-rational number locking).
+Nothing enters the spec until it passes a test written before it. `python3 tools/check.py` runs the gates; `make check` runs everything.
 
-TLC runs are bounded via `tools/tlc_limits.py` (`MCON_TLC_WORKERS`, `MCON_TLC_HEAP`).
+- **S1** — every data shape is closed and bounded, with examples that must pass and examples that must fail.
+- **S2** — every requirement traces to the design doc, an RFC, and a gate, word for word.
+- **S3** — a simulator runs the model over hundreds of random runs with machines crashing and the network splitting, and checks the promises hold. It also has to actually reach the dangerous situations, so the test can't pass by accident.
+- **S4** — the numbers that matter are computed exactly, never typed by hand.
+- **S5** — the TLA+ model is machine-checked. The honest model passes; deliberately broken versions each fail on the exact promise they break, so the checks have teeth; and a few runs prove the good behaviors can actually happen.
+- **S6** — the gates themselves are tested against sabotaged copies of the spec. A gate that misses its sabotage is a blind gate, and gets fixed.
 
 ## Status
 
-M1 — all gates green. This is a specification; an implementation (and any domain adapter, e.g.
-an order-gateway) lives in its own repo and pins to this one. See `plans/` for milestones and
-`docs/decisions/` for the decision trail.
+M1, all gates green. This is a specification. The implementation and any specific adapter live in their own repos and pin to this one. See `plans/` for where it's going and `docs/decisions/` for why it's built this way.
+
+## Running the checks yourself
+
+- Python 3 with `pyyaml` and `jsonschema` (S1–S3)
+- `java` and `tla2tools.jar` for the model check (`export TLA_JAR=/path/to/tla2tools.jar`)
+- [`agent-calc`](https://github.com/copyleftdev/agent-calc) for the exact numbers (S4)
