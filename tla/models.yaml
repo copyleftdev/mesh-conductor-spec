@@ -1,0 +1,10 @@
+models:
+- {cfg: Conductor.cfg, module: MCConductor, expect: pass}
+- {cfg: bug_act_without_lease.cfg, module: MCConductor, expect: violate, violates: ActNeedsLease}
+- {cfg: bug_stale_fence_accepted.cfg, module: MCConductor, expect: violate, violates: FenceMonotone}
+- {cfg: bug_partition_two_owners.cfg, module: MCConductor, expect: violate, violates: AtMostOneLease}
+- {cfg: bug_expire_noresume.cfg, module: MCConductor, expect: violate, violates: NoOrphan}
+- {cfg: bug_epoch_resurrect.cfg, module: MCConductor, expect: violate, violates: EpochMonotone}
+- {cfg: witness_failover.cfg, module: MCConductor, expect: violate, violates: NoFailover}
+- {cfg: witness_fence_bump.cfg, module: MCConductor, expect: violate, violates: NoFenceBump}
+- {cfg: witness_minority_stalls.cfg, module: MCConductor, expect: violate, violates: NoMinorityStall}

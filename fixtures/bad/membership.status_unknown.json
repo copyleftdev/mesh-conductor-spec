@@ -1,0 +1,7 @@
+{
+ "node": "node-1",
+ "incarnation": 1,
+ "status": "zombie",
+ "epoch": 0,
+ "ts_ms": 0
+}

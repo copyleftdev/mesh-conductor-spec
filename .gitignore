@@ -1,0 +1,6 @@
+.build/
+.tlc/
+.venv/
+__pycache__/
+tla/states/
+*.pyc

@@ -1,0 +1,243 @@
+requirements:
+- id: MCON-MBR-01
+  summary: Each node runs SWIM-style gossip with O(1) state per peer, O(N) messages per round, and detects a failure in O(log N) rounds.
+  rfc:
+  - RFC-0001
+  gates:
+  - S3
+  milestone: M1
+  method: reference oracle gossip; complexity review
+  status: spec
+- id: MCON-MBR-02
+  summary: Every membership change carries an incarnation number; a node refutes a false suspicion by re-broadcasting a higher incarnation, and a lower incarnation never overrides a higher one.
+  rfc:
+  - RFC-0001
+  gates:
+  - S3
+  - S5
+  milestone: M1
+  method: TLC EpochMonotone; oracle incarnation replay
+  status: spec
+- id: MCON-MBR-03
+  summary: Health is graded alive, suspect, dead; a node becomes dead only after suspicion persists for the configured number of gossip rounds.
+  rfc:
+  - RFC-0001
+  gates:
+  - S3
+  milestone: M1
+  method: oracle graded-health transitions
+  status: spec
+- id: MCON-MBR-04
+  summary: The healthy set and its membership epoch are derived deterministically from the gossip state, so every node computes the same epoch from the same updates.
+  rfc:
+  - RFC-0001
+  gates:
+  - S3
+  - S5
+  milestone: M1
+  method: TLC OwnerAgrees; oracle epoch determinism
+  status: spec
+- id: MCON-RTE-01
+  summary: The owner of a key is the node with the highest rendezvous (HRW) hash of key and node over the current healthy set, so every node computes the same owner for the same key and healthy set.
+  rfc:
+  - RFC-0002
+  gates:
+  - S3
+  - S5
+  milestone: M1
+  method: TLC OwnerAgrees; oracle HRW determinism
+  status: spec
+- id: MCON-RTE-02
+  summary: When a node fails or recovers, only the O(K/N) keys it owned or will own change owner; every other key keeps its owner.
+  rfc:
+  - RFC-0002
+  gates:
+  - S3
+  - E1
+  milestone: M1
+  method: oracle churn count on fail/recover; E1 measured
+  status: spec
+- id: MCON-RTE-03
+  summary: Ownership is a pure function of key and healthy set; it holds no state and needs no coordination round to evaluate.
+  rfc:
+  - RFC-0002
+  gates:
+  - S3
+  milestone: M1
+  method: oracle owner() is pure function of (key, healthy)
+  status: spec
+- id: MCON-LSE-01
+  summary: A node may act on a key only while it holds a valid, unexpired lease on that key, and at most one node holds a valid lease on a key at any instant.
+  rfc:
+  - RFC-0003
+  gates:
+  - S3
+  - S5
+  milestone: M1
+  method: TLC AtMostOneLease; oracle random sequences
+  status: spec
+- id: MCON-LSE-02
+  summary: Every lease carries a fence token from a per-key monotonic counter; the counter strictly increases on every grant and never repeats a value.
+  rfc:
+  - RFC-0003
+  gates:
+  - S3
+  - S5
+  milestone: M1
+  method: TLC FenceMonotone; oracle fence counter
+  status: spec
+- id: MCON-LSE-03
+  summary: Every side-effecting action carries the fence token of the lease it runs under, and a downstream rejects any action whose fence is not strictly greater than the highest fence it has applied.
+  rfc:
+  - RFC-0003
+  gates:
+  - S3
+  - S5
+  milestone: M1
+  method: TLC FenceMonotone stale-fence bug; oracle apply
+  status: spec
+- id: MCON-LSE-04
+  summary: A lease is time-bounded; once its term elapses the holder stops acting on the key without needing any message from the conductor.
+  rfc:
+  - RFC-0003
+  gates:
+  - S3
+  - S5
+  milestone: M1
+  method: TLC lease expiry; oracle unexpired check
+  status: spec
+- id: MCON-LSE-05
+  summary: The lease term exceeds the worst-case failure-detection latency plus the inter-node clock skew, so a dead owner's lease is provably expired before the key is re-granted.
+  rfc:
+  - RFC-0003
+  gates:
+  - S4
+  - S5
+  milestone: M1
+  method: agent-calc locked margin; TLC re-grant after expiry
+  status: spec
+- id: MCON-LSE-06
+  summary: A key whose owner has died is re-homed to the new owner within a bounded time after its lease expires.
+  rfc:
+  - RFC-0003
+  gates:
+  - S3
+  - S5
+  - E2
+  milestone: M1
+  method: TLC NoOrphan; oracle failover; E2 measured
+  status: spec
+- id: MCON-STE-01
+  summary: A node externalizes the state of each key it owns as a sealed checkpoint plus a replayable log, so a successor can resume the key without the predecessor.
+  rfc:
+  - RFC-0004
+  gates:
+  - S3
+  - E3
+  milestone: M1
+  method: oracle resume from checkpoint; E3 idempotency replay
+  status: spec
+- id: MCON-STE-02
+  summary: Every side-effecting action is idempotent under an operation id, so replaying the sealed log on a successor produces no duplicate external effect.
+  rfc:
+  - RFC-0004
+  gates:
+  - S1
+  - E3
+  milestone: M1
+  method: lease schema op_id; E3 idempotency replay
+  status: spec
+- id: MCON-STE-03
+  summary: A successor resumes a re-homed key from the last sealed checkpoint under a fresh, higher fence, and no action carrying a prior fence is applied after the resume.
+  rfc:
+  - RFC-0004
+  gates:
+  - S3
+  - S5
+  milestone: M1
+  method: TLC fresh higher fence; oracle resume under new fence
+  status: spec
+- id: MCON-QRM-01
+  summary: 'Lease authority is CP: a grant requires a quorum of floor(N/2)+1 members, and a minority partition goes unavailable rather than grant a conflicting lease.'
+  rfc:
+  - RFC-0005
+  gates:
+  - S4
+  - S5
+  milestone: M1
+  method: agent-calc quorum; TLC AtMostOneLease partition bug
+  status: spec
+- id: MCON-QRM-02
+  summary: A node in a minority partition stalls, refusing to grant and ceasing to act, rather than double-grant a key the majority still owns.
+  rfc:
+  - RFC-0005
+  gates:
+  - S3
+  - S5
+  milestone: M1
+  method: TLC NoMinorityStall witness; oracle minority stall
+  status: spec
+- id: MCON-QRM-03
+  summary: When a partition heals, the minority adopts the majority's membership epoch and lease state and never forces its own.
+  rfc:
+  - RFC-0005
+  gates:
+  - S3
+  milestone: M1
+  method: oracle heal adopts majority epoch
+  status: spec
+- id: MCON-QRM-04
+  summary: The quorum size is the locked value floor(N/2)+1 for the configured cluster size N.
+  rfc:
+  - RFC-0005
+  gates:
+  - S4
+  milestone: M0
+  method: agent-calc locked quorum = floor(N/2)+1
+  status: spec
+- id: MCON-ADP-01
+  summary: An adapter supplies exactly four things — a unit-of-work key, state externalize and replay, a side-effecting action with an idempotency key, and a health probe — and the conductor is otherwise domain-agnostic.
+  rfc:
+  - RFC-0004
+  gates:
+  - S3
+  milestone: M3
+  method: oracle is generic over keys and actions
+  status: spec
+- id: MCON-OPS-01
+  summary: Configuration conforms to schemas/config.schema.json; every object is closed and every numeric field is bounded.
+  rfc:
+  - RFC-0006
+  gates:
+  - S1
+  milestone: M0
+  method: bounded closed config schema + fixtures
+  status: spec
+- id: MCON-OBS-01
+  summary: Each lease grant conforms to schemas/lease.schema.json and each membership update to schemas/membership.schema.json.
+  rfc:
+  - RFC-0006
+  gates:
+  - S1
+  milestone: M1
+  method: lease and membership schemas + fixtures
+  status: spec
+- id: MCON-EVL-01
+  summary: Numbers that decide a gate are computed by agent-calc and locked; the gate tooling fails on drift.
+  rfc:
+  - RFC-0003
+  - RFC-0005
+  gates:
+  - S4
+  milestone: M0
+  method: tools/calc.py lock recomputed; drift fails
+  status: spec
+- id: MCON-EVL-02
+  summary: The reference oracle in tools/ref mirrors tla/Conductor.tla and is driven over seeded runs that inject partitions and crash schedules; every safety conjunct holds and the interesting behaviours are reached.
+  rfc:
+  - RFC-0006
+  gates:
+  - S3
+  milestone: M1
+  method: tools/ref mirror driven over seeds with faults
+  status: spec

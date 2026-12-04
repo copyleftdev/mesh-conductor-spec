@@ -1,0 +1,9 @@
+{
+ "key": "orders/kalshi/BTC-100K",
+ "holder": "node-2",
+ "fence": 7,
+ "epoch": 4,
+ "granted_ms": 1733259000000,
+ "expiry_ms": 1733259002000,
+ "op_id": "9f8e7d6c5b4a3210"
+}

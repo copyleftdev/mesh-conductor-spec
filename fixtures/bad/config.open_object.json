@@ -1,0 +1,24 @@
+{
+ "cluster": {
+  "nodes": 5,
+  "quorum": 3
+ },
+ "gossip": {
+  "period_ms": 200,
+  "suspicion_rounds": 5,
+  "fanout": 3
+ },
+ "clock_skew_ms": 150,
+ "lease": {
+  "ttl_ms": 2000,
+  "rehome_bound_ms": 400
+ },
+ "fence": {
+  "start": 0,
+  "max": 9007199254740991
+ },
+ "keys": {
+  "count": 1024
+ },
+ "extra_flag": true
+}

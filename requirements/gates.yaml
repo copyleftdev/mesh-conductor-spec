@@ -1,0 +1,9 @@
+# Spec gates (tools/check.py) and evaluation gates (plans/EVAL.md).
+spec_gates:
+  S1: schemas bounded and closed; good fixtures validate, bad fixtures fail
+  S2: PRD requirements and requirements/mcon.yaml agree; every RFC and gate referenced exists
+  S3: reference oracle - determinism, safety under random and adversarial event orderings, non-vacuity floors
+  S4: locked numbers recomputed by agent-calc and an independent expression; generated blocks match
+  S5: TLC models per tla/models.yaml; bug and witness configs violate the named invariant
+  S6: mutations - each planted defect is killed by its gate with the expected message
+eval_gates: [E1, E2, E3]

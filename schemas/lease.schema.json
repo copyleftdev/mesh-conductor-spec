@@ -1,0 +1,56 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "mcon/lease/0.1",
+ "title": "mesh-conductor fenced lease grant (MCON-LSE-01, MCON-LSE-02, MCON-STE-02)",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "key",
+  "holder",
+  "fence",
+  "epoch",
+  "granted_ms",
+  "expiry_ms",
+  "op_id"
+ ],
+ "properties": {
+  "key": {
+   "type": "string",
+   "minLength": 1,
+   "maxLength": 256,
+   "pattern": "^[A-Za-z0-9._:/-]{1,256}$"
+  },
+  "holder": {
+   "type": "string",
+   "minLength": 1,
+   "maxLength": 64,
+   "pattern": "^[A-Za-z0-9._-]{1,64}$"
+  },
+  "fence": {
+   "type": "integer",
+   "minimum": 1,
+   "maximum": 9007199254740991
+  },
+  "epoch": {
+   "type": "integer",
+   "minimum": 0,
+   "maximum": 9007199254740991
+  },
+  "granted_ms": {
+   "type": "integer",
+   "minimum": 0,
+   "maximum": 9007199254740991
+  },
+  "expiry_ms": {
+   "type": "integer",
+   "minimum": 1,
+   "maximum": 9007199254740991
+  },
+  "op_id": {
+   "type": "string",
+   "minLength": 1,
+   "maxLength": 128,
+   "pattern": "^[0-9a-f]{8,128}$"
+  }
+ }
+}

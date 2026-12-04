@@ -1,0 +1,47 @@
+{
+ "gossip_period_ms": {
+  "block": "lease",
+  "exact": "200/1",
+  "display": "200"
+ },
+ "suspicion_rounds": {
+  "block": "lease",
+  "exact": "5/1",
+  "display": "5"
+ },
+ "clock_skew_ms": {
+  "block": "lease",
+  "exact": "150/1",
+  "display": "150"
+ },
+ "max_detection_latency_ms": {
+  "block": "lease",
+  "exact": "1000/1",
+  "display": "1000"
+ },
+ "lease_ttl_floor_ms": {
+  "block": "lease",
+  "exact": "1151/1",
+  "display": "1151"
+ },
+ "rehome_bound_ms": {
+  "block": "lease",
+  "exact": "400/1",
+  "display": "400"
+ },
+ "quorum_n3": {
+  "block": "quorum",
+  "exact": "2/1",
+  "display": "2"
+ },
+ "quorum_n5": {
+  "block": "quorum",
+  "exact": "3/1",
+  "display": "3"
+ },
+ "quorum_n7": {
+  "block": "quorum",
+  "exact": "4/1",
+  "display": "4"
+ }
+}

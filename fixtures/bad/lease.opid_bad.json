@@ -1,0 +1,9 @@
+{
+ "key": "k1",
+ "holder": "node-1",
+ "fence": 1,
+ "epoch": 0,
+ "granted_ms": 0,
+ "expiry_ms": 10,
+ "op_id": "NOT-HEX!"
+}

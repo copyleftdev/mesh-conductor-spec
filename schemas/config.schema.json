@@ -1,0 +1,122 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "mcon/config/0.1",
+ "title": "mesh-conductor configuration (MCON-QRM-01, MCON-LSE-05)",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "cluster",
+  "gossip",
+  "clock_skew_ms",
+  "lease",
+  "fence",
+  "keys"
+ ],
+ "properties": {
+  "cluster": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "nodes",
+    "quorum"
+   ],
+   "properties": {
+    "nodes": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 1000001
+    },
+    "quorum": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 500001
+    }
+   }
+  },
+  "gossip": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "period_ms",
+    "suspicion_rounds",
+    "fanout"
+   ],
+   "properties": {
+    "period_ms": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 60000
+    },
+    "suspicion_rounds": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 64
+    },
+    "fanout": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 64
+    }
+   }
+  },
+  "clock_skew_ms": {
+   "type": "integer",
+   "minimum": 0,
+   "maximum": 60000
+  },
+  "lease": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "ttl_ms",
+    "rehome_bound_ms"
+   ],
+   "properties": {
+    "ttl_ms": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 3600000
+    },
+    "rehome_bound_ms": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 3600000
+    }
+   }
+  },
+  "fence": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "start",
+    "max"
+   ],
+   "properties": {
+    "start": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 0
+    },
+    "max": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    }
+   }
+  },
+  "keys": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "count"
+   ],
+   "properties": {
+    "count": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 10000000
+    }
+   }
+  }
+ }
+}
