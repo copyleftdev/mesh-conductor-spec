@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>mesh-conductor — one owner at a time, nothing left stranded</title>
-<meta name="description" content="A formally verified specification for failing critical work over from a dead machine to a live one — without ever letting two machines do the same job at once. An interactive 3D observatory of the spec.">
+<meta name="description" content="A formally verified specification for failing critical work over from a dead machine to a live one — without ever letting two machines do the same job at once. An interactive isometric flow diagram of the spec.">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -69,10 +69,8 @@ a { color: inherit; }
   height: 100dvh;
   display: block;
   z-index: 1;
-  cursor: grab;
   touch-action: pan-y;
 }
-#stage:active { cursor: grabbing; }
 
 /* a quiet radial vignette sits over the stage, under the HUD, for depth */
 #vignette {
@@ -81,8 +79,26 @@ a { color: inherit; }
   z-index: 2;
   pointer-events: none;
   background:
-    radial-gradient(118% 90% at 50% 42%, transparent 52%, rgba(5,7,13,0.55) 86%, rgba(5,7,13,0.92) 100%);
+    radial-gradient(120% 92% at 50% 44%, transparent 55%, rgba(5,7,13,0.5) 86%, rgba(5,7,13,0.9) 100%);
 }
+
+/* ─── isometric diagram labels (projected from the 3D scene) ─────────────── */
+#labels { position: fixed; inset: 0; z-index: 8; pointer-events: none; overflow: hidden; }
+.dlabel {
+  position: absolute; top: 0; left: 0; will-change: transform;
+  font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.02em;
+  color: var(--ink-mid); white-space: nowrap;
+  display: flex; align-items: center; gap: 6px;
+  transform: translate(-50%, 0);
+  transition: color 0.3s ease, opacity 0.35s ease;
+}
+.dlabel .d-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 7px var(--cyan); flex: none; transition: background 0.3s ease, box-shadow 0.3s ease; }
+.dlabel.hub { flex-direction: column; gap: 2px; align-items: center; }
+.dlabel.hub .d-name { font-family: var(--font-display); font-weight: 700; font-size: 0.86rem; color: var(--ink-hi); letter-spacing: -0.01em; }
+.dlabel.hub .d-sub { font-size: 0.68rem; color: var(--cyan); letter-spacing: 0.03em; }
+.dlabel.adapter { color: var(--ink-low); }
+.dlabel.dim { opacity: 0.3; }
+@media (max-width: 560px) { .dlabel { font-size: 0.6rem; gap: 4px; } .dlabel.hub .d-name { font-size: 0.74rem; } .dlabel.hub .d-sub { font-size: 0.6rem; } .dlabel .d-dot { width: 6px; height: 6px; } }
 
 /* ─── boot + fallback ───────────────────────────────────────────────────── */
 #boot {
@@ -362,14 +378,15 @@ body:not(.rm) .scrollcue i::after { animation: cue 1.7s cubic-bezier(0.65,0,0.35
 /* ─── reduced-motion: no autoplay, scenes still steppable ───────────────── */
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .btn, .scene-plate, .hero { transition: none; }
+  .btn, .scene-plate, .hero, .dlabel { transition: none; }
 }
 </style>
 </head>
 <body>
 
 <!-- WebGL stage -->
-<canvas id="stage" aria-label="Interactive 3D mesh of the mesh-conductor specification"></canvas>
+<canvas id="stage" aria-label="Interactive isometric flow diagram of the mesh-conductor specification"></canvas>
+<div id="labels" aria-hidden="true"></div>
 <div id="vignette"></div>
 
 <!-- scroll spine: one anchor per scene -->
@@ -574,7 +591,7 @@ body:not(.rm) .scrollcue i::after { animation: cue 1.7s cubic-bezier(0.65,0,0.35
 <div id="fallback">
   <div>
     <h1>Keeping critical work running when a machine dies — without ever letting two machines do the same job at once.</h1>
-    <p>Your browser could not start WebGL, so the live 3D observatory is unavailable. The specification itself — the TLA+ model, the RFCs, and the verification gates — is on GitHub at github.com/copyleftdev/mesh-conductor-spec.</p>
+    <p>Your browser could not start WebGL, so the live diagram is unavailable. The specification itself — the TLA+ model, the RFCs, and the verification gates — is on GitHub at github.com/copyleftdev/mesh-conductor-spec.</p>
   </div>
 </div>
 
@@ -589,12 +606,16 @@ body:not(.rm) .scrollcue i::after { animation: cue 1.7s cubic-bezier(0.65,0,0.35
 
 <script type="module">
 /* ═══════════════════════════════════════════════════════════════════════════
-   mesh-conductor observatory — WebGL stage
-   Self-contained: three.js + addons are vendored under ./vendor/, referenced
-   through the importmap above. No runtime network dependency.
+   mesh-conductor — animated isometric flow diagram (orthographic Three.js)
+   Self-contained: three.js + addons vendored under ./vendor/, loaded via the
+   relative importmap above. No runtime network dependency.
+
+   Composition after asteroid.ai: a central conductor stack (the lease-authority
+   singleton) with a sparse ring of floating node + adapter boxes joined by thin
+   isometric connectors; a FEW glowing packets glide along them. Restraint, lots
+   of negative space, thin strokes — rendered in the dark bioluminescent palette.
    ═════════════════════════════════════════════════════════════════════════ */
 import * as THREE from 'three';
-import { OrbitControls }    from './vendor/three/jsm/controls/OrbitControls.js';
 import { EffectComposer }   from './vendor/three/jsm/postprocessing/EffectComposer.js';
 import { RenderPass }       from './vendor/three/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass }  from './vendor/three/jsm/postprocessing/UnrealBloomPass.js';
@@ -608,45 +629,36 @@ const COL = {
   coral:  new THREE.Color('#ff4d6d'),   // dead / denied
   mint:   new THREE.Color('#00f5a0'),   // committed / owner
   violet: new THREE.Color('#a78bfa'),   // quorum / proof
-  dim:    new THREE.Color('#1a2740'),   // unavailable / dark
-  edge:   new THREE.Color('#0a5d6b'),
+  dim:    new THREE.Color('#223247'),   // unavailable / dark
+  edge:   new THREE.Color('#1d5f70'),   // idle connector
+  ink:    new THREE.Color('#6e92b6'),   // neutral adapter stroke
 };
 
 const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 if (REDUCED) document.body.classList.add('rm');
 
-/* ── config ──────────────────────────────────────────────────────────────── */
-const N_NODES = 32;      // instanced node cloud
-const N_KEYS  = 12;      // work-keys (orbiting lease tokens)
-const NBR_K   = 3;       // gossip neighbours per node
-let   N_GOSSIP = 64;     // gossip particles (reduced on weak GPUs)
-const MESH_R  = 26;      // mesh radius
-
 /* ── preallocated scratch (NO per-frame allocation past this point) ──────── */
-const _v1 = new THREE.Vector3();
-const _v2 = new THREE.Vector3();
-const _v3 = new THREE.Vector3();
-const _v4 = new THREE.Vector3();
+const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3();
+const _v4 = new THREE.Vector3(), _v5 = new THREE.Vector3(), _sample = new THREE.Vector3();
 const _col = new THREE.Color();
-const _col2 = new THREE.Color();
-const _q  = new THREE.Quaternion();
 const _dummy = new THREE.Object3D();
-const _ndc = new THREE.Vector3();
 
-/* ══ renderer / scene / camera ════════════════════════════════════════════ */
+/* ── config ──────────────────────────────────────────────────────────────── */
+const N_NODES = 6;        // node-01 .. node-06
+const N_KEYS  = 12;       // work-keys hashed to node owners
+const ADAPTERS = ['order-gateway', 'job-queue', 'request-router'];  // neutral example systems
+let   PKT_MAX = 22;       // packet pool (kept sparse; few active at once)
+
+/* ══ renderer ═════════════════════════════════════════════════════════════ */
 const canvas = document.getElementById('stage');
-let renderer, scene, camera, controls, composer, bloom;
-
-try {
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
-} catch (e) { renderer = null; }
-
+let renderer, scene, camera, composer, bloom;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' }); }
+catch (e) { renderer = null; }
 if (!renderer || !renderer.getContext()) {
   document.getElementById('boot').classList.add('gone');
   document.getElementById('fallback').classList.add('show');
   throw new Error('WebGL unavailable');
 }
-
 const PR = Math.min(window.devicePixelRatio || 1, 2);   // hard cap
 renderer.setPixelRatio(PR);
 renderer.setSize(window.innerWidth, window.innerHeight);
@@ -655,361 +667,292 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 
 scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2(COL.void.getHex(), 0.013);
+scene.fog = new THREE.FogExp2(COL.void.getHex(), 0.009);
 
-camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 400);
-camera.position.set(0, 7, 64);
+/* ══ orthographic isometric camera ════════════════════════════════════════ */
+let viewSize = 24, viewSizeTarget = 24;
+camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -200, 400);
+camera.position.set(60, 52, 60);     // isometric vantage
+camera.lookAt(0, 0, 0);
+function applyOrtho() {
+  const a = window.innerWidth / window.innerHeight;
+  camera.left = -viewSize * a; camera.right = viewSize * a;
+  camera.top = viewSize; camera.bottom = -viewSize;
+  camera.updateProjectionMatrix();
+}
+function baseViewSize() {
+  const w = window.innerWidth;
+  if (w < 560) return 33;
+  if (w < 960) return 27;
+  return 23;
+}
+viewSize = viewSizeTarget = baseViewSize();
+applyOrtho();
 
-controls = new OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true;
-controls.dampingFactor = 0.06;
-controls.enableZoom = false;   // let wheel scroll the page / drive scenes
-controls.enablePan  = false;
-controls.rotateSpeed = 0.5;
-controls.autoRotate = false;
-controls.target.set(0, 0, 0);
-controls.minPolarAngle = Math.PI * 0.18;
-controls.maxPolarAngle = Math.PI * 0.82;
+/* the whole diagram floats inside this group (parallax tilt applies here) */
+const diagram = new THREE.Group();
+scene.add(diagram);
 
-/* ── lighting (subtle; most glow is emissive + bloom) ────────────────────── */
-scene.add(new THREE.AmbientLight(0x22334d, 1.1));
-const key = new THREE.PointLight(0x6fe9ff, 60, 240); key.position.set(28, 36, 44); scene.add(key);
-const fill = new THREE.PointLight(0xa78bfa, 26, 240); fill.position.set(-40, -22, -30); scene.add(fill);
-
-/* ── group that holds the whole mesh (rotates as the "orbit") ────────────── */
-const meshGroup = new THREE.Group();
-scene.add(meshGroup);
-
-/* ══ node layout: fibonacci sphere ════════════════════════════════════════ */
-const nodePos = [];       // THREE.Vector3 (local)
-for (let i = 0; i < N_NODES; i++) {
-  const t = i / (N_NODES - 1);
-  const y = 1 - t * 2;
-  const r = Math.sqrt(Math.max(0, 1 - y * y));
-  const phi = i * Math.PI * (3 - Math.sqrt(5));
-  nodePos.push(new THREE.Vector3(Math.cos(phi) * r, y, Math.sin(phi) * r).multiplyScalar(MESH_R));
+/* ══ shared helper: an edge-outlined slab (thin strokes) + faint dark fill ═ */
+function makeBox(w, h, d) {
+  const grp = new THREE.Group();
+  const box = new THREE.BoxGeometry(w, h, d);
+  const fill = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ color: 0x0a1422, transparent: true, opacity: 0.55, depthWrite: false }));
+  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(box),
+    new THREE.LineBasicMaterial({ color: COL.cyan.getHex(), transparent: true, opacity: 0.95, toneMapped: false }));
+  grp.add(fill); grp.add(edges);
+  grp.userData.edgeMat = edges.material;
+  grp.userData.fillMat = fill.material;
+  return grp;
 }
 
-/* node simulation state */
-const HEALTH = { ALIVE: 0, SUSPECT: 1, DEAD: 2 };
-const nodeHealth    = new Array(N_NODES).fill(HEALTH.ALIVE);
-const nodeTargetCol = Array.from({ length: N_NODES }, () => new THREE.Color().copy(COL.cyan));
-const nodeCurCol    = Array.from({ length: N_NODES }, () => new THREE.Color().copy(COL.cyan));
-const nodeIsOwner   = new Array(N_NODES).fill(false);
-const nodePulse     = Array.from({ length: N_NODES }, () => Math.random() * Math.PI * 2);
-const nodeMinority  = new Array(N_NODES).fill(false);   // quorum partition
-const nodeStopped   = new Array(N_NODES).fill(false);   // stalled (unavailable)
-const nodeScale     = new Array(N_NODES).fill(1);       // current visual scale
-const nodeTgtScale  = new Array(N_NODES).fill(1);
+/* ══ central hub: the conductor (3 stacked slabs) ═════════════════════════ */
+const hub = new THREE.Group();
+diagram.add(hub);
+const hubSlabs = [];
+for (let i = 0; i < 3; i++) {
+  const slab = makeBox(5.2, 0.5, 3.6);
+  slab.position.y = i * 1.05;
+  slab.userData.edgeMat.color.copy(COL.cyan);
+  hub.add(slab); hubSlabs.push(slab);
+}
+const hubCur = new THREE.Vector3();          // live hub centre (for connectors)
+const hubBaseY = 1.05;                        // middle slab height
 
-/* ── deterministic rendezvous (HRW) hashing, mirrors the spec's intent ───── */
-function hrw(keyId, nodeId) {
-  let h = (keyId * 73856093) ^ (nodeId * 19349663) ^ 0x9e3779b9;
+/* ══ satellites: 6 nodes + 3 adapters, sparse ring ════════════════════════ */
+const sats = [];
+const layout = ['node','node','adapter','node','node','adapter','node','node','adapter'];
+let nodeCounter = 0, adapterCounter = 0;
+const angStep = (Math.PI * 2) / layout.length;
+for (let i = 0; i < layout.length; i++) {
+  const kind = layout[i];
+  const ang = -Math.PI / 2 + i * angStep;
+  const radius = kind === 'adapter' ? 19.5 : 13.0;
+  const bx = Math.cos(ang) * radius, bz = Math.sin(ang) * radius * 0.92;
+  const grp = makeBox(kind === 'adapter' ? 4.0 : 3.4, 0.5, kind === 'adapter' ? 2.4 : 2.2);
+  grp.position.set(bx, 0, bz);
+  diagram.add(grp);
+  const isNode = kind === 'node';
+  const sat = {
+    kind, isNode,
+    nodeId: isNode ? nodeCounter : -1,
+    label: isNode ? ('node-' + String(nodeCounter + 1).padStart(2, '0')) : ADAPTERS[adapterCounter],
+    bx, bz, phase: Math.random() * Math.PI * 2, amp: 0.5 + Math.random() * 0.4,
+    grp, edgeMat: grp.userData.edgeMat, fillMat: grp.userData.fillMat,
+    cur: new THREE.Vector3(bx, 0, bz), curCol: new THREE.Color().copy(isNode ? COL.cyan : COL.ink),
+    dom: null, dotDom: null,
+  };
+  if (isNode) nodeCounter++; else adapterCounter++;
+  sats.push(sat);
+}
+const nodeSats = sats.filter(s => s.isNode);
+
+/* ══ connectors: thin isometric line hub ↔ each satellite ═════════════════ */
+const linkGeo = new THREE.BufferGeometry();
+const linkPos = new Float32Array(sats.length * 2 * 3);
+const linkCol = new Float32Array(sats.length * 2 * 3);
+linkGeo.setAttribute('position', new THREE.BufferAttribute(linkPos, 3));
+linkGeo.setAttribute('color', new THREE.BufferAttribute(linkCol, 3));
+const linkLines = new THREE.LineSegments(linkGeo,
+  new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.8, toneMapped: false }));
+diagram.add(linkLines);
+
+/* ══ deterministic rendezvous (HRW) ownership ═════════════════════════════ */
+function hrw(k, n) {
+  let h = (k * 73856093) ^ (n * 19349663) ^ 0x9e3779b9;
   h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
   h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
-  h ^= h >>> 15;
-  return (h >>> 0) / 4294967296;
+  h ^= h >>> 15; return (h >>> 0) / 4294967296;
 }
-function ownerOf(keyId, healthySet) {
-  let best = -1, bestScore = -1;
-  for (const n of healthySet) {
-    const s = hrw(keyId, n);
-    if (s > bestScore || (s === bestScore && n < best)) { bestScore = s; best = n; }
-  }
-  return best;
-}
-function healthyNodes() {
-  const out = [];
-  for (let i = 0; i < N_NODES; i++) if (nodeHealth[i] === HEALTH.ALIVE && !nodeStopped[i]) out.push(i);
-  return out;
-}
-
-/* key (work-unit) state */
+function ownerOf(k, healthy) { let best = -1, bs = -1; for (const n of healthy) { const s = hrw(k, n); if (s > bs) { bs = s; best = n; } } return best; }
+const HEALTH = { ALIVE: 0, SUSPECT: 1, DEAD: 2 };
+const nodeHealth  = new Array(N_NODES).fill(HEALTH.ALIVE);
+const nodeStopped = new Array(N_NODES).fill(false);     // minority stall
+const nodeIsOwner = new Array(N_NODES).fill(false);
+function healthyNodes() { const o = []; for (let n = 0; n < N_NODES; n++) if (nodeHealth[n] === HEALTH.ALIVE && !nodeStopped[n]) o.push(n); return o; }
 const keyOwner    = new Array(N_KEYS).fill(0);
 const keyOwnerTgt = new Array(N_KEYS).fill(0);
-const keyPos      = Array.from({ length: N_KEYS }, () => new THREE.Vector3());
 const keyMoved    = new Array(N_KEYS).fill(false);
+function assignKeys(h) { for (let k = 0; k < N_KEYS; k++) keyOwner[k] = keyOwnerTgt[k] = ownerOf(k, h); }
+function rehomeKeys(h) { for (let k = 0; k < N_KEYS; k++) { const o = ownerOf(k, h); keyMoved[k] = (o !== keyOwner[k]); keyOwnerTgt[k] = o; } }
+function recomputeOwners() { for (let n = 0; n < N_NODES; n++) nodeIsOwner[n] = false; for (let k = 0; k < N_KEYS; k++) if (nodeHealth[keyOwner[k]] !== HEALTH.DEAD && !nodeStopped[keyOwner[k]]) nodeIsOwner[keyOwner[k]] = true; }
 
-function assignKeys(healthySet) {
-  for (let k = 0; k < N_KEYS; k++) keyOwner[k] = keyOwnerTgt[k] = ownerOf(k, healthySet);
-}
-function rehomeKeys(healthySet) {           // recompute targets; flag the movers
-  for (let k = 0; k < N_KEYS; k++) {
-    const o = ownerOf(k, healthySet);
-    keyMoved[k] = (o !== keyOwner[k]);
-    keyOwnerTgt[k] = o;
-  }
-}
-
-/* pick a focus node that owns >= 2 keys, so a failover is visible */
+/* pick a focus node that owns the most keys → a visible failover */
 let FOCUS = 0;
-(function pickFocus() {
-  const all = healthyNodes();
-  assignKeys(all);
-  const counts = new Array(N_NODES).fill(0);
-  for (let k = 0; k < N_KEYS; k++) counts[keyOwner[k]]++;
-  let best = 0, bestC = -1;
-  for (let i = 0; i < N_NODES; i++) if (counts[i] > bestC) { bestC = counts[i]; best = i; }
-  FOCUS = best;
+(function () {
+  assignKeys(healthyNodes());
+  const c = new Array(N_NODES).fill(0);
+  for (let k = 0; k < N_KEYS; k++) c[keyOwner[k]]++;
+  let b = 0, bc = -1; for (let n = 0; n < N_NODES; n++) if (c[n] > bc) { bc = c[n]; b = n; }
+  FOCUS = b;
 })();
+const satOfNode = (nid) => nodeSats[nid];
 
-/* initial key positions: offset above their owner */
-function keyAnchor(out, nodeId, k) {
-  out.copy(nodePos[nodeId]);
-  const spread = 4.0;
-  out.x += Math.cos(k * 2.3) * spread;
-  out.y += Math.sin(k * 1.7) * spread + 1.2;
-  out.z += Math.sin(k * 2.9) * spread;
-  out.multiplyScalar(1.07);
-  return out;
+/* ══ packets (InstancedMesh diamonds gliding along links) ═════════════════ */
+let pktMesh, pActive, pLink, pT, pSpeed, pDir;
+const pCol = [];
+function buildPackets(count) {
+  if (pktMesh) { diagram.remove(pktMesh); pktMesh.geometry.dispose(); pktMesh.dispose(); }
+  const g = new THREE.OctahedronGeometry(0.42, 0);
+  const m = new THREE.MeshBasicMaterial({ transparent: true, toneMapped: false, blending: THREE.AdditiveBlending, depthWrite: false });
+  pktMesh = new THREE.InstancedMesh(g, m, count);
+  pktMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  pktMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3);
+  pActive = new Uint8Array(count); pLink = new Int32Array(count); pT = new Float32Array(count);
+  pSpeed = new Float32Array(count); pDir = new Int8Array(count);
+  pCol.length = 0; for (let i = 0; i < count; i++) pCol.push(new THREE.Color().copy(COL.cyan));
+  for (let i = 0; i < count; i++) { _dummy.scale.setScalar(0.0001); _dummy.position.set(0, -999, 0); _dummy.updateMatrix(); pktMesh.setMatrixAt(i, _dummy.matrix); }
+  diagram.add(pktMesh);
 }
-for (let k = 0; k < N_KEYS; k++) keyAnchor(keyPos[k], keyOwner[k], k);
-
-/* ══ geometry: edges (knn gossip graph) ═══════════════════════════════════ */
-const edges = [];                 // [a,b]
-(function buildEdges() {
-  for (let i = 0; i < N_NODES; i++) {
-    const d = [];
-    for (let j = 0; j < N_NODES; j++) if (j !== i) d.push([j, nodePos[i].distanceToSquared(nodePos[j])]);
-    d.sort((a, b) => a[1] - b[1]);
-    for (let n = 0; n < NBR_K; n++) {
-      const j = d[n][0];
-      const a = Math.min(i, j), b = Math.max(i, j);
-      if (!edges.some(e => e[0] === a && e[1] === b)) edges.push([a, b]);
-    }
+buildPackets(PKT_MAX);
+function spawnPacket(linkIdx, dir, color, speed) {
+  for (let i = 0; i < PKT_MAX; i++) {
+    if (!pActive[i]) { pActive[i] = 1; pLink[i] = linkIdx; pDir[i] = dir; pT[i] = 0; pSpeed[i] = speed || (0.6 + Math.random() * 0.25); pCol[i].copy(color); return i; }
   }
-})();
-
-const edgeGeo = new THREE.BufferGeometry();
-const edgePositions = new Float32Array(edges.length * 2 * 3);
-const edgeColors = new Float32Array(edges.length * 2 * 3);
-for (let e = 0; e < edges.length; e++) {
-  const a = nodePos[edges[e][0]], b = nodePos[edges[e][1]];
-  edgePositions.set([a.x, a.y, a.z, b.x, b.y, b.z], e * 6);
-  for (let s = 0; s < 2; s++) edgeColors.set([COL.edge.r, COL.edge.g, COL.edge.b], e * 6 + s * 3);
+  return -1;
 }
-edgeGeo.setAttribute('position', new THREE.BufferAttribute(edgePositions, 3));
-edgeGeo.setAttribute('color', new THREE.BufferAttribute(edgeColors, 3));
-const edgeMat = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false });
-const edgeLines = new THREE.LineSegments(edgeGeo, edgeMat);
-meshGroup.add(edgeLines);
-
-/* ══ radial sprite texture (built once) ═══════════════════════════════════ */
-function radialTexture(inner = 0.0) {
-  const s = 64, c = document.createElement('canvas'); c.width = c.height = s;
-  const g = c.getContext('2d');
-  const grd = g.createRadialGradient(s/2, s/2, inner, s/2, s/2, s/2);
-  grd.addColorStop(0, 'rgba(255,255,255,1)');
-  grd.addColorStop(0.35, 'rgba(255,255,255,0.55)');
-  grd.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = grd; g.fillRect(0, 0, s, s);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+function liveLink(idx) {               // a link is live if its node is alive & serving
+  const s = sats[idx];
+  if (!s.isNode) return true;
+  return nodeHealth[s.nodeId] !== HEALTH.DEAD && !nodeStopped[s.nodeId];
 }
-const spriteTex = radialTexture();
+function linkIndexOfNode(nid) { return sats.indexOf(nodeSats[nid]); }
 
-/* ══ node cloud (InstancedMesh) ═══════════════════════════════════════════ */
-const nodeGeo = new THREE.IcosahedronGeometry(0.95, 1);
-// unlit: the per-instance colour is shown full-bright, so UnrealBloom picks it up
-const nodeMat = new THREE.MeshBasicMaterial({ toneMapped: false });
-const nodeMesh = new THREE.InstancedMesh(nodeGeo, nodeMat, N_NODES);
-nodeMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-nodeMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(N_NODES * 3), 3);
-nodeMesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
-for (let i = 0; i < N_NODES; i++) {
-  _dummy.position.copy(nodePos[i]); _dummy.scale.setScalar(1); _dummy.updateMatrix();
-  nodeMesh.setMatrixAt(i, _dummy.matrix);
-  nodeMesh.setColorAt(i, nodeCurCol[i]);
-}
-meshGroup.add(nodeMesh);
+/* ══ scene glyphs ═════════════════════════════════════════════════════════ */
+// lease countdown ring (scene 3) — a thin torus at the current owner
+const leaseRing = new THREE.Mesh(new THREE.TorusGeometry(1.9, 0.08, 8, 40),
+  new THREE.MeshBasicMaterial({ color: COL.mint.getHex(), transparent: true, opacity: 0, toneMapped: false }));
+leaseRing.rotation.x = Math.PI / 2;
+diagram.add(leaseRing);
+// fence gate (scene 3) — a short bar where the zombie bounces
+const fenceGate = new THREE.Mesh(new THREE.BoxGeometry(0.25, 2.2, 2.2),
+  new THREE.MeshBasicMaterial({ color: COL.coral.getHex(), transparent: true, opacity: 0, toneMapped: false }));
+diagram.add(fenceGate);
+// storage glyph (scene 4) — a small sealed-log box
+const storage = makeBox(2.0, 1.6, 2.0); storage.userData.edgeMat.color.copy(COL.mint); storage.visible = false;
+diagram.add(storage);
+// partition plane (scene 5)
+const partition = new THREE.Mesh(new THREE.PlaneGeometry(56, 34),
+  new THREE.MeshBasicMaterial({ color: COL.violet.getHex(), transparent: true, opacity: 0, side: THREE.DoubleSide, toneMapped: false, blending: THREE.AdditiveBlending, depthWrite: false }));
+partition.rotation.y = Math.PI / 2; diagram.add(partition);
+let partitionTgt = 0;
+// zombie packet (scene 3) — travels then bounces at the gate
+const zpkt = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0),
+  new THREE.MeshBasicMaterial({ color: COL.coral.getHex(), transparent: true, opacity: 0, toneMapped: false, blending: THREE.AdditiveBlending, depthWrite: false }));
+diagram.add(zpkt);
+let zActive = false, zT = 0, zBounced = false, zResource = -1;
+// shock ring (crash in replay)
+const shock = new THREE.Mesh(new THREE.TorusGeometry(1, 0.12, 8, 48),
+  new THREE.MeshBasicMaterial({ color: COL.coral.getHex(), transparent: true, opacity: 0, toneMapped: false, blending: THREE.AdditiveBlending, depthWrite: false }));
+shock.rotation.x = Math.PI / 2; diagram.add(shock);
+let shockActive = false, shockT = 0;
+// verified sweep (scene 6)
+let sweepActive = false, sweepX = 0;
 
-/* node halos (billboarded additive sprites, InstancedMesh) */
-const haloGeo = new THREE.PlaneGeometry(1, 1);
-const haloMat = new THREE.MeshBasicMaterial({ map: spriteTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.9 });
-const haloMesh = new THREE.InstancedMesh(haloGeo, haloMat, N_NODES);
-haloMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-haloMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(N_NODES * 3), 3);
-for (let i = 0; i < N_NODES; i++) haloMesh.setColorAt(i, nodeCurCol[i]);
-meshGroup.add(haloMesh);
-
-/* ══ key tokens (InstancedMesh) + lease beams ═════════════════════════════ */
-const keyGeo = new THREE.OctahedronGeometry(0.7, 0);
-const keyMat = new THREE.MeshBasicMaterial({ toneMapped: false });
-const keyMesh = new THREE.InstancedMesh(keyGeo, keyMat, N_KEYS);
-keyMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-keyMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(N_KEYS * 3), 3);
-for (let k = 0; k < N_KEYS; k++) keyMesh.setColorAt(k, COL.mint);
-meshGroup.add(keyMesh);
-
-/* lease beams: one line segment per key (owner -> token) */
-const beamGeo = new THREE.BufferGeometry();
-const beamPos = new Float32Array(N_KEYS * 2 * 3);
-const beamCol = new Float32Array(N_KEYS * 2 * 3);
-beamGeo.setAttribute('position', new THREE.BufferAttribute(beamPos, 3));
-beamGeo.setAttribute('color', new THREE.BufferAttribute(beamCol, 3));
-const beamMat = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
-const beamLines = new THREE.LineSegments(beamGeo, beamMat);
-meshGroup.add(beamLines);
-
-/* ══ gossip particles (InstancedMesh, additive) ═══════════════════════════ */
-let gossipMesh, gEdge, gT, gSpeed;
-function buildGossip(count) {
-  if (gossipMesh) { meshGroup.remove(gossipMesh); gossipMesh.geometry.dispose(); gossipMesh.dispose(); }
-  const g = new THREE.PlaneGeometry(1, 1);
-  const m = new THREE.MeshBasicMaterial({ map: spriteTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.95 });
-  gossipMesh = new THREE.InstancedMesh(g, m, count);
-  gossipMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  gossipMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3);
-  gEdge = new Int32Array(count); gT = new Float32Array(count); gSpeed = new Float32Array(count);
-  for (let i = 0; i < count; i++) {
-    gEdge[i] = (Math.random() * edges.length) | 0;
-    gT[i] = Math.random();
-    gSpeed[i] = 0.18 + Math.random() * 0.22;
-    gossipMesh.setColorAt(i, COL.cyan);
-  }
-  meshGroup.add(gossipMesh);
-}
-buildGossip(N_GOSSIP);
-
-/* ══ zombie packet (scene 3): a single rejected action ════════════════════ */
-const zombieGeo = new THREE.PlaneGeometry(2.4, 2.4);
-const zombieMat = new THREE.MeshBasicMaterial({ map: spriteTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 });
-const zombie = new THREE.Mesh(zombieGeo, zombieMat);
-meshGroup.add(zombie);
-let zombieT = 0, zombieActive = false, zombieBounced = false, zombieTarget = 0;
-
-/* ══ partition plane (scene 5) ════════════════════════════════════════════ */
-const planeGeo = new THREE.PlaneGeometry(120, 120, 1, 1);
-const planeMat = new THREE.MeshBasicMaterial({ map: spriteTex, color: COL.violet, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0, side: THREE.DoubleSide });
-const partitionPlane = new THREE.Mesh(planeGeo, planeMat);
-partitionPlane.rotation.y = Math.PI / 2;    // split along x
-scene.add(partitionPlane);
-let planeTargetOpacity = 0;
-
-/* ══ starfield (depth; slow independent drift) ════════════════════════════ */
+/* ══ starfield (very sparse; depth only) ══════════════════════════════════ */
 const starGeo = new THREE.BufferGeometry();
-const STARS = 1300;
-const starArr = new Float32Array(STARS * 3);
-for (let i = 0; i < STARS; i++) {
-  const r = 120 + Math.random() * 120;
-  _v1.set(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1).normalize().multiplyScalar(r);
-  starArr.set([_v1.x, _v1.y, _v1.z], i * 3);
-}
+const STARS = 520; const starArr = new Float32Array(STARS * 3);
+for (let i = 0; i < STARS; i++) { const r = 120 + Math.random() * 140; _v1.set(Math.random()*2-1, Math.random()*2-1, Math.random()*2-1).normalize().multiplyScalar(r); starArr.set([_v1.x, _v1.y, _v1.z], i*3); }
 starGeo.setAttribute('position', new THREE.BufferAttribute(starArr, 3));
-const starMat = new THREE.PointsMaterial({ color: 0x3a5a7a, size: 0.7, sizeAttenuation: true, transparent: true, opacity: 0.6, depthWrite: false });
-const stars = new THREE.Points(starGeo, starMat);
-scene.add(stars);
+const starMat = new THREE.PointsMaterial({ color: 0x33516e, size: 0.6, sizeAttenuation: true, transparent: true, opacity: 0.5, depthWrite: false });
+const stars = new THREE.Points(starGeo, starMat); scene.add(stars);
 
-/* ══ post-processing: bloom ═══════════════════════════════════════════════ */
+/* ══ post: gentle bloom (restrained) ══════════════════════════════════════ */
 composer = new EffectComposer(renderer);
-composer.setPixelRatio(PR);
-composer.setSize(window.innerWidth, window.innerHeight);
+composer.setPixelRatio(PR); composer.setSize(window.innerWidth, window.innerHeight);
 composer.addPass(new RenderPass(scene, camera));
-bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.85, 0.65, 0.2);
+bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.62, 0.7, 0.18);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
+let bloomBase = 0.62, bloomOsc = 0.06;
 
-/* ══ scene camera framing (lerp targets) ══════════════════════════════════ */
-const SCENE_CAM = [
-  { pos: new THREE.Vector3(0, 7, 64),   tgt: new THREE.Vector3(0, 0, 0) },     // 0 overview
-  { pos: new THREE.Vector3(14, 10, 52), tgt: new THREE.Vector3(0, 0, 0) },     // 1 gossip
-  { pos: new THREE.Vector3(-18, 6, 48), tgt: new THREE.Vector3(0, 0, 0) },     // 2 ownership
-  { pos: new THREE.Vector3(10, -4, 44), tgt: new THREE.Vector3(0, 0, 0) },     // 3 lease/fence
-  { pos: new THREE.Vector3(-8, 12, 46), tgt: new THREE.Vector3(0, 0, 0) },     // 4 failover
-  { pos: new THREE.Vector3(0, 2, 70),   tgt: new THREE.Vector3(0, 0, 0) },     // 5 quorum
-  { pos: new THREE.Vector3(6, 16, 58),  tgt: new THREE.Vector3(0, 0, 0) },     // 6 verification
+/* ══ DOM labels (projected from 3D) ═══════════════════════════════════════ */
+const labelsEl = document.getElementById('labels');
+function makeLabel(cls, name, sub) {
+  const el = document.createElement('div');
+  el.className = 'dlabel' + (cls ? ' ' + cls : '');
+  if (cls === 'hub') el.innerHTML = `<span class="d-name">${name}</span><span class="d-sub">${sub}</span>`;
+  else { const dot = sub === 'node' ? '<span class="d-dot"></span>' : ''; el.innerHTML = `${dot}<span class="d-name">${name}</span>`; el.dotEl = el.querySelector('.d-dot'); }
+  labelsEl.appendChild(el); return el;
+}
+const hubLabel = makeLabel('hub', 'conductor', 'lease authority · quorum');
+for (const s of sats) { s.dom = makeLabel(s.isNode ? 'node' : 'adapter', s.label, s.isNode ? 'node' : 'adapter'); s.dotDom = s.dom.dotEl; }
+
+/* ══ motion state ═════════════════════════════════════════════════════════ */
+let parX = 0, parY = 0, parTgtX = 0, parTgtY = 0;
+const panCur = new THREE.Vector3(), panTgt = new THREE.Vector3();
+let gossipTimer = 1.0;
+
+/* ══ scene framing: pan + zoom per scene ══════════════════════════════════ */
+const SCENE_FRAME = [
+  { pan: new THREE.Vector3( 7, 0, -5), zoom: 1.0 },   // 0 overview (diagram sits right of the hero text)
+  { pan: new THREE.Vector3(-3, 0,  3), zoom: 0.96 },  // 1 gossip
+  { pan: new THREE.Vector3(-3, 0,  3), zoom: 0.96 },  // 2 ownership
+  { pan: new THREE.Vector3(-3, 0,  3), zoom: 0.9 },   // 3 lease/fence
+  { pan: new THREE.Vector3(-3, 0,  3), zoom: 0.92 },  // 4 failover
+  { pan: new THREE.Vector3(-2, 0,  2), zoom: 1.05 },  // 5 quorum (wider to show the split)
+  { pan: new THREE.Vector3(-3, 0,  3), zoom: 0.98 },  // 6 verification
 ];
-const camPosTarget = new THREE.Vector3().copy(SCENE_CAM[0].pos);
-const camTgtTarget = new THREE.Vector3().copy(SCENE_CAM[0].tgt);
 
 /* ══ scene state machine ══════════════════════════════════════════════════ */
 let currentScene = 0;
 const SCENE_NAMES = ['Overview','Gossip / health','Ownership','Lease + fence','Failover','Quorum / CAP','Verification'];
-let replayPhase = null;     // active failover replay timeline, or null
-let replayStart = 0;
+let replayPhase = null, replayStart = 0, rpShock = false, rpRehome = false, rpFence = false;
 
 function resetSim() {
-  for (let i = 0; i < N_NODES; i++) {
-    nodeHealth[i] = HEALTH.ALIVE;
-    nodeMinority[i] = false; nodeStopped[i] = false;
-    nodeTgtScale[i] = 1;
-  }
-  const all = healthyNodes();
-  assignKeys(all);
-  for (let k = 0; k < N_KEYS; k++) keyMoved[k] = false;
+  for (let n = 0; n < N_NODES; n++) { nodeHealth[n] = HEALTH.ALIVE; nodeStopped[n] = false; }
+  assignKeys(healthyNodes()); for (let k = 0; k < N_KEYS; k++) keyMoved[k] = false;
   recomputeOwners();
 }
-function recomputeOwners() {
-  for (let i = 0; i < N_NODES; i++) nodeIsOwner[i] = false;
-  for (let k = 0; k < N_KEYS; k++) if (nodeHealth[keyOwner[k]] !== HEALTH.DEAD) nodeIsOwner[keyOwner[k]] = true;
-}
+function clearPackets() { for (let i = 0; i < PKT_MAX; i++) pActive[i] = 0; }
 
-/* apply the discrete state for a scene (immediate state; visuals lerp) */
 function applyScene(i) {
-  // start from a clean baseline each time (idempotent)
-  for (let n = 0; n < N_NODES; n++) { nodeHealth[n] = HEALTH.ALIVE; nodeMinority[n] = false; nodeStopped[n] = false; nodeTgtScale[n] = 1; }
-  planeTargetOpacity = 0;
-  zombieActive = false; zombieMat.opacity = 0;
-  const allHealthy = [];
-  for (let n = 0; n < N_NODES; n++) allHealthy.push(n);
+  for (let n = 0; n < N_NODES; n++) { nodeHealth[n] = HEALTH.ALIVE; nodeStopped[n] = false; }
+  partitionTgt = 0; zActive = false; zpkt.material.opacity = 0; storage.visible = false;
+  leaseRing.material.opacity = 0; fenceGate.material.opacity = 0; sweepActive = false;
+  const all = []; for (let n = 0; n < N_NODES; n++) all.push(n);
 
-  if (i === 0) {                               // overview: everyone alive
-    assignKeys(allHealthy);
-  } else if (i === 1) {                        // gossip/health: focus suspect→dead
-    nodeHealth[FOCUS] = HEALTH.DEAD;
-    nodeTgtScale[FOCUS] = 0.45;
-    assignKeys(allHealthy);                    // keys still mapped to old owners
-  } else if (i === 2) {                        // ownership: focus dead, keys re-home
-    nodeHealth[FOCUS] = HEALTH.DEAD; nodeTgtScale[FOCUS] = 0.45;
-    assignKeys(allHealthy);                    // baseline owners (incl. focus)
-    rehomeKeys(healthyNodes());                // targets without focus → movers flagged
-    for (let k = 0; k < N_KEYS; k++) keyOwner[k] = keyOwnerTgt[k];
-  } else if (i === 3) {                        // lease/fence: focus dead, zombie bounces
-    nodeHealth[FOCUS] = HEALTH.DEAD; nodeTgtScale[FOCUS] = 0.45;
-    assignKeys(allHealthy); rehomeKeys(healthyNodes());
-    for (let k = 0; k < N_KEYS; k++) keyOwner[k] = keyOwnerTgt[k];
-    zombieActive = true; zombieT = 0; zombieBounced = false;
-    zombieTarget = pickDownstream();
-  } else if (i === 4) {                        // failover: new owner committed
-    nodeHealth[FOCUS] = HEALTH.DEAD; nodeTgtScale[FOCUS] = 0.45;
-    assignKeys(allHealthy); rehomeKeys(healthyNodes());
-    for (let k = 0; k < N_KEYS; k++) keyOwner[k] = keyOwnerTgt[k];
-  } else if (i === 5) {                        // quorum: partition, minority stalls
-    assignKeys(allHealthy);
-    for (let n = 0; n < N_NODES; n++) {
-      const onMinority = nodePos[n].x < -6;
-      nodeMinority[n] = onMinority;
-      if (onMinority) { nodeStopped[n] = true; nodeTgtScale[n] = 0.6; }
-    }
-    planeTargetOpacity = 0.14;
-  } else if (i === 6) {                        // verification: calm, all healthy
-    assignKeys(allHealthy);
-  }
+  if (i === 0) { assignKeys(all); }
+  else if (i === 1) { nodeHealth[FOCUS] = HEALTH.DEAD; assignKeys(all); }
+  else if (i === 2) { nodeHealth[FOCUS] = HEALTH.DEAD; assignKeys(all); rehomeKeys(healthyNodes()); for (let k = 0; k < N_KEYS; k++) keyOwner[k] = keyOwnerTgt[k]; }
+  else if (i === 3) { nodeHealth[FOCUS] = HEALTH.DEAD; assignKeys(all); rehomeKeys(healthyNodes()); for (let k = 0; k < N_KEYS; k++) keyOwner[k] = keyOwnerTgt[k]; zActive = true; zT = 0; zBounced = false; zResource = pickResource(); }
+  else if (i === 4) { nodeHealth[FOCUS] = HEALTH.DEAD; assignKeys(all); rehomeKeys(healthyNodes()); for (let k = 0; k < N_KEYS; k++) keyOwner[k] = keyOwnerTgt[k]; storage.visible = true; }
+  else if (i === 5) { assignKeys(all); for (const s of sats) if (s.isNode && s.bx < 0) nodeStopped[s.nodeId] = true; partitionTgt = 0.16; }
+  else if (i === 6) { assignKeys(all); sweepActive = true; sweepX = -34; }
+
   recomputeOwners();
+  if (!REDUCED) clearPackets();
+  seedScenePackets(i);
   updatePlates(i);
 }
-
-function pickDownstream() {
-  // a live neighbour of FOCUS for the zombie packet to be rejected by
-  for (const [a, b] of edges) {
-    if (a === FOCUS && nodeHealth[b] !== HEALTH.DEAD) return b;
-    if (b === FOCUS && nodeHealth[a] !== HEALTH.DEAD) return a;
-  }
+function pickResource() { const a = sats.filter(s => !s.isNode); return sats.indexOf(a[0]); }
+function newOwnerNode() {
+  for (let k = 0; k < N_KEYS; k++) if (keyMoved[k]) return keyOwnerTgt[k];
+  for (let n = 0; n < N_NODES; n++) if (nodeIsOwner[n]) return n;
   return (FOCUS + 1) % N_NODES;
 }
 
-/* ── update DOM plates / dynamic numbers for a scene ─────────────────────── */
-const nodeLabel = id => 'node-' + String(id).padStart(2, '0');
-function updatePlates(i) {
-  // scene 2: key→owner chips
+/* seed a couple of packets so a freshly-entered scene reads immediately
+   (also the reduced-motion "frozen mid-link" state) */
+function seedScenePackets(i) {
+  const mid = REDUCED ? 0.5 : 0.0;
   if (i === 2) {
-    const km = document.getElementById('keymap');
-    let moved = 0;
-    let html = '';
-    for (let k = 0; k < N_KEYS; k++) {
-      const mv = keyMoved[k];
-      if (mv) moved++;
-      html += `<span class="keychip${mv ? ' moved' : ''}">k${String(k).padStart(2,'0')}→${nodeLabel(keyOwnerTgt[k]).slice(5)}</span>`;
-    }
+    let placed = 0;
+    for (let k = 0; k < N_KEYS && placed < 3; k++) if (keyMoved[k]) { const p = spawnPacket(linkIndexOfNode(keyOwnerTgt[k]), 0, COL.mint, 0.5); if (p >= 0) { pT[p] = mid; placed++; } }
+  } else if (i === 4) {
+    const p = spawnPacket(linkIndexOfNode(newOwnerNode()), 0, COL.mint, 0.55); if (p >= 0) pT[p] = mid;
+  } else if (REDUCED && i <= 1) {
+    const live = []; for (let s = 0; s < sats.length; s++) if (sats[s].isNode && liveLink(s)) live.push(s);
+    for (let j = 0; j < Math.min(2, live.length); j++) { const p = spawnPacket(live[j], j % 2, COL.cyan, 0.0); if (p >= 0) pT[p] = 0.4 + j * 0.2; }
+  }
+}
+
+/* ── DOM plate updates (unchanged copy/numbers) ──────────────────────────── */
+const fenceEl = document.getElementById('fence-val');
+function updatePlates(i) {
+  if (i === 2) {
+    const km = document.getElementById('keymap'); let moved = 0, html = '';
+    for (let k = 0; k < N_KEYS; k++) { const mv = keyMoved[k]; if (mv) moved++; html += `<span class="keychip${mv?' moved':''}">k${String(k).padStart(2,'0')}→n${String(keyOwnerTgt[k]+1).padStart(2,'0')}</span>`; }
     km.innerHTML = html;
     document.getElementById('moved-count').textContent = moved;
     document.getElementById('stayed-count').textContent = (N_KEYS - moved);
@@ -1017,98 +960,65 @@ function updatePlates(i) {
 }
 
 /* ── scene navigation ────────────────────────────────────────────────────── */
+let suppressScrollSpy = false;
 function setScene(i, { scroll = true } = {}) {
   i = Math.max(0, Math.min(6, i));
-  if (i === currentScene && document.querySelector('.scene-plate.show')?.dataset.plate == String(i)) {
-    // still refresh framing
-  }
   currentScene = i;
-  camPosTarget.copy(SCENE_CAM[i].pos);
-  camTgtTarget.copy(SCENE_CAM[i].tgt);
+  panTgt.copy(SCENE_FRAME[i].pan);
+  viewSizeTarget = baseViewSize() / SCENE_FRAME[i].zoom;
   applyScene(i);
-
-  // hero fades out past scene 0
   document.getElementById('hero').classList.toggle('hero-hidden', i !== 0);
-
-  // scene plates
-  document.querySelectorAll('.scene-plate').forEach(p => {
-    p.classList.toggle('show', Number(p.dataset.plate) === i && i !== 0);
-  });
-  // rail + dock
+  document.querySelectorAll('.scene-plate').forEach(p => p.classList.toggle('show', Number(p.dataset.plate) === i && i !== 0));
   document.querySelectorAll('.rail button').forEach(b => b.classList.toggle('active', Number(b.dataset.goto) === i));
   document.getElementById('step-num').textContent = String(i).padStart(2, '0');
   document.getElementById('step-name').textContent = SCENE_NAMES[i];
-
   if (scroll) {
-    const anchor = document.querySelector(`.anchor[data-scene="${i}"]`);
-    if (anchor) { suppressScrollSpy = true; anchor.scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth' }); setTimeout(() => suppressScrollSpy = false, REDUCED ? 60 : 800); }
+    const a = document.querySelector(`.anchor[data-scene="${i}"]`);
+    if (a) { suppressScrollSpy = true; a.scrollIntoView({ behavior: REDUCED ? 'auto' : 'smooth' }); setTimeout(() => suppressScrollSpy = false, REDUCED ? 60 : 800); }
   }
   if (REDUCED) renderOnce();
 }
-window.__setScene = (i) => setScene(i, { scroll: true });   // QA hook
+window.__setScene = (i) => setScene(i, { scroll: true });
 
-/* ── scroll spy: map scroll position → active scene ──────────────────────── */
-let suppressScrollSpy = false;
 let scrollRAF = 0;
 function onScroll() {
   if (suppressScrollSpy || replayPhase) return;
   if (scrollRAF) return;
-  scrollRAF = requestAnimationFrame(() => {
-    scrollRAF = 0;
-    const vh = window.innerHeight;
-    const i = Math.round(window.scrollY / vh);
-    const clamped = Math.max(0, Math.min(6, i));
-    if (clamped !== currentScene) setScene(clamped, { scroll: false });
-  });
+  scrollRAF = requestAnimationFrame(() => { scrollRAF = 0; const i = Math.max(0, Math.min(6, Math.round(window.scrollY / window.innerHeight))); if (i !== currentScene) setScene(i, { scroll: false }); });
 }
 window.addEventListener('scroll', onScroll, { passive: true });
 
-/* ══ failover replay timeline (crash → rehome → fence → resume) ═══════════ */
-const fenceEl = document.getElementById('fence-val');
+/* ══ failover replay (crash → rehome → fence → resume), charged ═══════════ */
 function startReplay() {
-  // jump to the lease/fence vicinity and run the full sequence
-  replayPhase = 'run';
-  replayStart = performance.now();
+  replayPhase = 'run'; replayStart = performance.now(); rpShock = rpRehome = rpFence = false;
   suppressScrollSpy = true;
   document.querySelectorAll('#replay-hero, #replay-dock').forEach(b => b.classList.add('replaying'));
-  // ensure focus alive at t0
-  for (let n = 0; n < N_NODES; n++) { nodeHealth[n] = HEALTH.ALIVE; nodeStopped[n] = false; nodeMinority[n] = false; nodeTgtScale[n] = 1; }
-  const all = []; for (let n = 0; n < N_NODES; n++) all.push(n);
-  assignKeys(all); for (let k = 0; k < N_KEYS; k++) keyMoved[k] = false;
-  recomputeOwners();
-  planeTargetOpacity = 0; zombieActive = false; zombieMat.opacity = 0;
-  if (REDUCED) { finishReplay(); return; }
+  for (let n = 0; n < N_NODES; n++) { nodeHealth[n] = HEALTH.ALIVE; nodeStopped[n] = false; }
+  assignKeys(healthyNodes()); for (let k = 0; k < N_KEYS; k++) keyMoved[k] = false; recomputeOwners();
+  partitionTgt = 0; zActive = false; zpkt.material.opacity = 0; storage.visible = false; leaseRing.material.opacity = 0;
+  if (!REDUCED) clearPackets();
+  showPlateSilently(1);
+  if (REDUCED) finishReplay();
 }
 function finishReplay() {
   replayPhase = null;
   document.querySelectorAll('#replay-hero, #replay-dock').forEach(b => b.classList.remove('replaying'));
   suppressScrollSpy = false;
-  setScene(4, { scroll: true });   // land on "resumes where it left off"
+  setScene(4, { scroll: true });
 }
-/* advance the replay each frame; phases are time-based, no timers */
 function stepReplay(now) {
-  const t = now - replayStart;                 // ms
-  // phase timings (ms)
-  const T_CRASH = 900, T_SUSPECT = 1500, T_DEAD = 2400, T_REHOME = 3100, T_FENCE = 3900, T_RESUME = 5200, T_END = 6200;
-  // drive the HUD to scene 3/4 copy as the story moves
-  if (t > T_DEAD && currentScene !== 3 && currentScene !== 4) {
-    showPlateSilently(3);
+  const t = now - replayStart;
+  const T_SUSPECT = 1200, T_DEAD = 2200, T_REHOME = 3000, T_FENCE = 3800, T_RESUME = 5000, T_END = 6100;
+  if (t < T_SUSPECT) nodeHealth[FOCUS] = HEALTH.ALIVE;
+  else if (t < T_DEAD) { nodeHealth[FOCUS] = HEALTH.SUSPECT; if (currentScene !== 1) showPlateSilently(1); }
+  else {
+    if (nodeHealth[FOCUS] !== HEALTH.DEAD) { nodeHealth[FOCUS] = HEALTH.DEAD; rehomeKeys(healthyNodes()); for (let k = 0; k < N_KEYS; k++) keyOwner[k] = keyOwnerTgt[k]; recomputeOwners(); }
   }
-  if (t < T_SUSPECT) {
-    nodeHealth[FOCUS] = HEALTH.ALIVE;
-  } else if (t < T_DEAD) {
-    nodeHealth[FOCUS] = HEALTH.SUSPECT; nodeTgtScale[FOCUS] = 0.8;
-  } else {
-    if (nodeHealth[FOCUS] !== HEALTH.DEAD) {
-      nodeHealth[FOCUS] = HEALTH.DEAD; nodeTgtScale[FOCUS] = 0.45;
-      rehomeKeys(healthyNodes());
-      for (let k = 0; k < N_KEYS; k++) keyOwner[k] = keyOwnerTgt[k];
-      recomputeOwners();
-    }
-  }
-  if (t > T_FENCE && t < T_FENCE + 60) { fenceEl.textContent = '7 → 8'; }
-  if (t > T_REHOME && !zombieActive && t < T_FENCE) { zombieActive = true; zombieT = 0; zombieBounced = false; zombieTarget = pickDownstream(); }
-  if (t > T_RESUME) { showPlateSilently(4); }
+  if (!rpShock && t > T_DEAD) { rpShock = true; shockActive = true; shockT = 0; shock.position.copy(satOfNode(FOCUS).cur); showPlateSilently(3); }
+  if (!rpRehome && t > T_REHOME) { rpRehome = true; const no = newOwnerNode(); for (let j = 0; j < 2; j++) spawnPacket(linkIndexOfNode(no), 0, COL.mint, 0.75); showPlateSilently(3); }
+  if (t > T_REHOME && !zActive && t < T_FENCE) { zActive = true; zT = 0; zBounced = false; zResource = pickResource(); }
+  if (!rpFence && t > T_FENCE) { rpFence = true; fenceEl.textContent = '7 → 8'; }
+  if (t > T_RESUME) { storage.visible = true; showPlateSilently(4); }
   if (t > T_END) finishReplay();
 }
 function showPlateSilently(i) {
@@ -1118,41 +1028,41 @@ function showPlateSilently(i) {
   document.querySelectorAll('.rail button').forEach(b => b.classList.toggle('active', Number(b.dataset.goto) === i));
   document.getElementById('step-num').textContent = String(i).padStart(2, '0');
   document.getElementById('step-name').textContent = SCENE_NAMES[i];
+  panTgt.copy(SCENE_FRAME[i].pan); viewSizeTarget = baseViewSize() / SCENE_FRAME[i].zoom;
   updatePlates(i);
 }
 
-/* ══ pointer: hover tooltip (raycast, throttled on pointermove) ═══════════ */
+/* ══ pointer parallax + node tooltip ══════════════════════════════════════ */
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 const tooltip = document.getElementById('tooltip');
-let hoverNode = -1;
-function onPointerMove(ev) {
-  pointer.x = (ev.clientX / window.innerWidth) * 2 - 1;
-  pointer.y = -(ev.clientY / window.innerHeight) * 2 + 1;
+const pickList = sats.map(s => s.grp.children[0]);   // the fill meshes are pickable
+function onPointerMove(e) {
+  parTgtX = (e.clientX / window.innerWidth) * 2 - 1;
+  parTgtY = (e.clientY / window.innerHeight) * 2 - 1;
+  pointer.x = parTgtX; pointer.y = -parTgtY;
   raycaster.setFromCamera(pointer, camera);
-  const hit = raycaster.intersectObject(nodeMesh);
+  const hit = raycaster.intersectObjects(pickList, false);
   if (hit.length) {
-    const id = hit[0].instanceId;
-    hoverNode = id;
-    let owned = 0; for (let k = 0; k < N_KEYS; k++) if (keyOwner[k] === id && nodeHealth[id] !== HEALTH.DEAD) owned++;
-    const hs = nodeStopped[id] ? 'stalled' : ['alive','suspect','dead'][nodeHealth[id]];
-    const hc = nodeStopped[id] ? '#527396' : ['#00f0ff','#ffb800','#ff4d6d'][nodeHealth[id]];
-    tooltip.innerHTML =
-      `<div class="tt-id"><i style="background:${hc};box-shadow:0 0 8px ${hc}"></i>${nodeLabel(id)}</div>` +
-      `<div class="tt-row"><span>health</span><b style="color:${hc}">${hs}</b></div>` +
-      `<div class="tt-row"><span>owned keys</span><b>${owned}</b></div>` +
-      `<div class="tt-row"><span>role</span><b>${nodeIsOwner[id] && nodeHealth[id]!==HEALTH.DEAD ? 'owner' : 'replica'}</b></div>`;
-    tooltip.style.left = Math.min(ev.clientX + 16, window.innerWidth - 180) + 'px';
-    tooltip.style.top = (ev.clientY + 14) + 'px';
+    const s = sats[pickList.indexOf(hit[0].object)];
+    let owned = 0; if (s.isNode) for (let k = 0; k < N_KEYS; k++) if (keyOwner[k] === s.nodeId && nodeHealth[s.nodeId] !== HEALTH.DEAD) owned++;
+    const state = !s.isNode ? 'adapter' : (nodeStopped[s.nodeId] ? 'stalled' : ['alive','suspect','dead'][nodeHealth[s.nodeId]]);
+    const hc = !s.isNode ? '#6e92b6' : (nodeStopped[s.nodeId] ? '#6e92b6' : ['#00f0ff','#ffb800','#ff4d6d'][nodeHealth[s.nodeId]]);
+    tooltip.innerHTML = `<div class="tt-id"><i style="background:${hc};box-shadow:0 0 8px ${hc}"></i>${s.label}</div>` +
+      (s.isNode ? `<div class="tt-row"><span>health</span><b style="color:${hc}">${state}</b></div><div class="tt-row"><span>owned keys</span><b>${owned}</b></div><div class="tt-row"><span>role</span><b>${nodeIsOwner[s.nodeId] && nodeHealth[s.nodeId]!==HEALTH.DEAD ? 'owner' : 'replica'}</b></div>`
+                 : `<div class="tt-row"><span>system</span><b>fronted by conductor</b></div><div class="tt-row"><span>example</span><b>a trading order-gateway</b></div>`);
+    tooltip.style.left = Math.min(e.clientX + 16, window.innerWidth - 180) + 'px';
+    tooltip.style.top = (e.clientY + 14) + 'px';
     tooltip.classList.add('show');
-  } else {
-    hoverNode = -1; tooltip.classList.remove('show');
-  }
+  } else tooltip.classList.remove('show');
 }
-renderer.domElement.addEventListener('pointermove', onPointerMove);
-renderer.domElement.addEventListener('pointerleave', () => { hoverNode = -1; tooltip.classList.remove('show'); });
+if (!REDUCED) {
+  window.addEventListener('pointermove', onPointerMove, { passive: true });
+  window.addEventListener('deviceorientation', (e) => { if (e.gamma == null) return; parTgtX = Math.max(-1, Math.min(1, e.gamma / 35)); parTgtY = Math.max(-1, Math.min(1, ((e.beta || 45) - 45) / 35)); }, { passive: true });
+}
+canvas.addEventListener('pointerleave', () => tooltip.classList.remove('show'));
 
-/* ══ wire up controls ═════════════════════════════════════════════════════ */
+/* ══ wire controls ════════════════════════════════════════════════════════ */
 document.getElementById('prev').addEventListener('click', () => setScene(currentScene - 1));
 document.getElementById('next').addEventListener('click', () => setScene(currentScene + 1));
 document.querySelectorAll('.rail button').forEach(b => b.addEventListener('click', () => setScene(Number(b.dataset.goto))));
@@ -1160,198 +1070,211 @@ document.getElementById('replay-hero').addEventListener('click', startReplay);
 document.getElementById('replay-dock').addEventListener('click', startReplay);
 
 /* ══ resize ═══════════════════════════════════════════════════════════════ */
-function onResize() {
-  const w = window.innerWidth, h = window.innerHeight;
-  camera.aspect = w / h; camera.updateProjectionMatrix();
-  renderer.setSize(w, h); composer.setSize(w, h);
-  bloom.setSize(w, h);
-}
+function onResize() { const w = window.innerWidth, h = window.innerHeight; viewSizeTarget = baseViewSize() / SCENE_FRAME[currentScene].zoom; applyOrtho(); renderer.setSize(w, h); composer.setSize(w, h); bloom.setSize(w, h); }
 window.addEventListener('resize', onResize);
 
 /* ══ visibility / offscreen pause ═════════════════════════════════════════ */
 let running = true;
-document.addEventListener('visibilitychange', () => {
-  running = !document.hidden;
-  if (running && !REDUCED) { last = performance.now(); loop(last); }
-});
+document.addEventListener('visibilitychange', () => { running = !document.hidden; if (running && !REDUCED) { last = performance.now(); loop(last); } });
 
-/* ══ render helpers ═══════════════════════════════════════════════════════ */
-function renderOnce() { updateVisuals(0, performance.now() * 0.001); composer.render(); }
-
-/* lerp a Color toward target in place (no allocation) */
-function lerpColor(cur, tgt, a) {
-  cur.r += (tgt.r - cur.r) * a; cur.g += (tgt.g - cur.g) * a; cur.b += (tgt.b - cur.b) * a;
+/* ══ helpers ══════════════════════════════════════════════════════════════ */
+function lerpColor(cur, tgt, a) { cur.r += (tgt.r - cur.r) * a; cur.g += (tgt.g - cur.g) * a; cur.b += (tgt.b - cur.b) * a; }
+function renderOnce() { updateVisuals(0, performance.now() * 0.001); composer.render(); projectLabels(); }
+function satTargetColor(out, s) {
+  if (!s.isNode) { out.copy(COL.ink); return; }
+  const n = s.nodeId;
+  if (nodeStopped[n]) out.copy(COL.dim);
+  else if (nodeHealth[n] === HEALTH.DEAD) out.copy(COL.coral).multiplyScalar(0.5);
+  else if (nodeHealth[n] === HEALTH.SUSPECT) out.copy(COL.amber);
+  else if (nodeIsOwner[n]) out.copy(COL.mint);
+  else out.copy(COL.cyan);
 }
 
-/* ── the single per-frame visual update (NO allocations here) ────────────── */
+/* ══ the single per-frame visual update (NO allocations here) ────────────── */
 function updateVisuals(dt, time) {
   const moving = !REDUCED;
 
-  // mesh group slow orbit + gentle bob
+  // view framing: pan + zoom spring toward scene target
+  panCur.lerp(panTgt, moving ? Math.min(1, dt * 2.2) : 1);
+  diagram.position.copy(panCur);
+  viewSize += (viewSizeTarget - viewSize) * (moving ? Math.min(1, dt * 2.2) : 1);
+  applyOrtho();
+
+  // weightless parallax tilt of the whole diagram (no rigid spin) + idle bob
   if (moving) {
-    meshGroup.rotation.y += dt * 0.045;
-    meshGroup.rotation.x = Math.sin(time * 0.12) * 0.06;
-    stars.rotation.y -= dt * 0.006;
+    parX += (parTgtX - parX) * Math.min(1, dt * 3.0);
+    parY += (parTgtY - parY) * Math.min(1, dt * 3.0);
+    diagram.rotation.y = parX * 0.14 + Math.sin(time * 0.05) * 0.02;
+    diagram.rotation.x = -parY * 0.09 + Math.sin(time * 0.07) * 0.015;
+    diagram.position.y = panCur.y + Math.sin(time * 0.5) * 0.4;
+    stars.rotation.y -= dt * 0.004; stars.position.x = parX * 2; stars.position.y = -parY * 1.6;
+    bloom.strength = bloomBase + Math.sin(time * 1.1) * bloomOsc;
   }
 
-  // ── node colours (health) + owner tint + pulse scale ──
-  for (let i = 0; i < N_NODES; i++) {
-    // target colour from state
-    if (nodeStopped[i]) _col.copy(COL.dim);
-    else if (nodeHealth[i] === HEALTH.DEAD) _col.copy(COL.coral).multiplyScalar(0.55);
-    else if (nodeHealth[i] === HEALTH.SUSPECT) _col.copy(COL.amber);
-    else if (nodeIsOwner[i]) _col.copy(COL.mint);
-    else _col.copy(COL.cyan);
-    // scene-6 proof tint: owners glow violet-ish on verification
-    if (currentScene === 6 && nodeIsOwner[i]) _col.lerp(COL.violet, 0.35);
+  // hub float
+  hub.position.y = moving ? Math.sin(time * 0.6) * 0.3 : 0;
+  hubCur.set(0, hubBaseY + hub.position.y, 0);
+  for (let i = 0; i < hubSlabs.length; i++) hubSlabs[i].rotation.y = moving ? Math.sin(time * 0.3 + i) * 0.02 : 0;
 
-    lerpColor(nodeCurCol[i], _col, moving ? Math.min(1, dt * 4.5) : 1);
-    nodeMesh.setColorAt(i, nodeCurCol[i]);
+  // verified sweep (scene 6)
+  if (sweepActive && moving) { sweepX += dt * 22; if (sweepX > 34) sweepX = -34; }
 
-    // scale: heartbeat pulse for healthy; shrink for dead/stalled
-    let base = nodeTgtScale[i];
-    nodeScale[i] += (base - nodeScale[i]) * (moving ? Math.min(1, dt * 5) : 1);
-    let pulse = 1;
-    if (moving && nodeHealth[i] === HEALTH.ALIVE && !nodeStopped[i]) {
-      pulse = 1 + Math.sin(time * 2.4 + nodePulse[i]) * (nodeIsOwner[i] ? 0.10 : 0.05);
+  // satellites: buoyant vertical float + state colour
+  for (let si = 0; si < sats.length; si++) {
+    const s = sats[si];
+    const fy = moving ? Math.sin(time * (0.5 + s.amp * 0.3) + s.phase) * s.amp : 0;
+    s.grp.position.y = fy;
+    s.cur.set(s.bx, fy + 0.25, s.bz);
+    satTargetColor(_col, s);
+    if (sweepActive) { const dsx = Math.abs(s.bx - sweepX); if (dsx < 6) _col.lerp(COL.violet, (1 - dsx / 6) * 0.7); }
+    lerpColor(s.curCol, _col, moving ? Math.min(1, dt * 4) : 1);
+    s.edgeMat.color.copy(s.curCol);
+    const dead = s.isNode && (nodeHealth[s.nodeId] === HEALTH.DEAD);
+    const stalled = s.isNode && nodeStopped[s.nodeId];
+    s.edgeMat.opacity += (((dead || stalled) ? 0.4 : 0.95) - s.edgeMat.opacity) * (moving ? Math.min(1, dt * 4) : 1);
+    if (dead) s.grp.position.y -= 0.8;               // the crashed box drops
+  }
+
+  // connectors: follow floating endpoints; colour by owner/health + highlight
+  for (let si = 0; si < sats.length; si++) {
+    const s = sats[si];
+    const b = si * 6;
+    linkPos[b] = hubCur.x; linkPos[b+1] = hubCur.y; linkPos[b+2] = hubCur.z;
+    linkPos[b+3] = s.cur.x; linkPos[b+4] = s.cur.y; linkPos[b+5] = s.cur.z;
+    if (!liveLink(si)) _col.copy(COL.dim).multiplyScalar(0.5);
+    else if (s.isNode && nodeIsOwner[s.nodeId]) _col.copy(COL.mint).multiplyScalar(0.6);
+    else _col.copy(COL.edge);
+    // the one highlighted/active link (violet) in idle scenes
+    if (moving && (currentScene === 0 || currentScene === 6) && s.isNode && nodeIsOwner[s.nodeId]) {
+      const hl = 0.5 + 0.5 * Math.sin(time * 0.8 + si);
+      if (hl > 0.92) _col.lerp(COL.violet, 0.6);
     }
-    const hov = (i === hoverNode) ? 1.35 : 1;
-    const s = nodeScale[i] * pulse * hov;
-    _dummy.position.copy(nodePos[i]); _dummy.scale.setScalar(s);
-    _dummy.rotation.y = time * 0.3 + i; _dummy.updateMatrix();
-    nodeMesh.setMatrixAt(i, _dummy.matrix);
-
-    // halo billboard toward camera, scaled off the node colour/health
-    let halo = 3.4;
-    if (nodeHealth[i] === HEALTH.DEAD || nodeStopped[i]) halo = 1.6;
-    else if (nodeIsOwner[i]) halo = 4.6 + (moving ? Math.sin(time * 2.4 + nodePulse[i]) * 0.5 : 0);
-    _dummy.scale.setScalar(halo * s);
-    _dummy.quaternion.copy(camera.quaternion);
-    _dummy.updateMatrix();
-    haloMesh.setMatrixAt(i, _dummy.matrix);
-    _col2.copy(nodeCurCol[i]);
-    haloMesh.setColorAt(i, _col2);
+    if (sweepActive) { const dsx = Math.abs(s.bx * 0.5 - sweepX); if (dsx < 6) _col.lerp(COL.violet, (1 - dsx / 6) * 0.5); }
+    linkCol[b] = _col.r; linkCol[b+1] = _col.g; linkCol[b+2] = _col.b;
+    linkCol[b+3] = _col.r; linkCol[b+4] = _col.g; linkCol[b+5] = _col.b;
   }
-  nodeMesh.instanceMatrix.needsUpdate = true;
-  if (nodeMesh.instanceColor) nodeMesh.instanceColor.needsUpdate = true;
-  haloMesh.instanceMatrix.needsUpdate = true;
-  if (haloMesh.instanceColor) haloMesh.instanceColor.needsUpdate = true;
+  linkGeo.attributes.position.needsUpdate = true;
+  linkGeo.attributes.color.needsUpdate = true;
 
-  // ── key tokens: move toward anchor of current owner; colour by state ──
-  for (let k = 0; k < N_KEYS; k++) {
-    keyAnchor(_v1, keyOwnerTgt[k], k);
-    keyPos[k].lerp(_v1, moving ? Math.min(1, dt * 2.6) : 1);
-    _dummy.position.copy(keyPos[k]);
-    const kp = moving ? 1 + Math.sin(time * 3 + k) * 0.12 : 1;
-    _dummy.scale.setScalar(0.9 * kp);
-    _dummy.rotation.set(time * 0.6 + k, time * 0.8 + k, 0);
-    _dummy.updateMatrix();
-    keyMesh.setMatrixAt(k, _dummy.matrix);
-    // moved keys flash mint; owner dead → key searching (amber); else cyan-mint
-    if (nodeHealth[keyOwnerTgt[k]] === HEALTH.DEAD) _col.copy(COL.amber);
-    else if (keyMoved[k] && (currentScene === 2 || currentScene === 4)) _col.copy(COL.mint);
-    else _col.copy(COL.cyan).lerp(COL.mint, 0.4);
-    keyMesh.setColorAt(k, _col);
-  }
-  keyMesh.instanceMatrix.needsUpdate = true;
-  if (keyMesh.instanceColor) keyMesh.instanceColor.needsUpdate = true;
-
-  // ── lease beams: owner node → token (dim if owner dead) ──
-  for (let k = 0; k < N_KEYS; k++) {
-    const o = keyOwnerTgt[k];
-    const a = nodePos[o], b = keyPos[k];
-    beamPos.set([a.x, a.y, a.z, b.x, b.y, b.z], k * 6);
-    const dead = nodeHealth[o] === HEALTH.DEAD;
-    _col.copy(dead ? COL.coral : (nodeIsOwner[o] ? COL.mint : COL.cyan));
-    for (let s = 0; s < 2; s++) beamCol.set([_col.r, _col.g, _col.b], k * 6 + s * 3);
-  }
-  beamGeo.attributes.position.needsUpdate = true;
-  beamGeo.attributes.color.needsUpdate = true;
-
-  // ── gossip particles travel along edges (stopped nodes don't gossip) ──
-  for (let i = 0; i < N_GOSSIP; i++) {
-    const e = edges[gEdge[i]];
-    const ea = e[0], eb = e[1];
-    // if either endpoint is stalled/dead, respawn on a live edge
-    const liveA = nodeHealth[ea] !== HEALTH.DEAD && !nodeStopped[ea];
-    const liveB = nodeHealth[eb] !== HEALTH.DEAD && !nodeStopped[eb];
-    if (moving) gT[i] += gSpeed[i] * dt;
-    if (gT[i] >= 1 || !(liveA && liveB)) {
-      gT[i] = 0; gEdge[i] = (Math.random() * edges.length) | 0;
+  // gossip scheduler: occasional single heartbeat on a random live node link
+  if (moving && currentScene !== 5) {
+    gossipTimer -= dt;
+    if (gossipTimer <= 0) {
+      gossipTimer = 0.8 + Math.random() * 0.9;
+      let pick = -1, seen = 0;
+      for (let si = 0; si < sats.length; si++) if (sats[si].isNode && liveLink(si)) { seen++; if (Math.random() < 1 / seen) pick = si; }
+      if (pick >= 0) spawnPacket(pick, Math.random() < 0.5 ? 0 : 1, COL.cyan, 0.6 + Math.random() * 0.25);
     }
-    const pe = edges[gEdge[i]];
-    _v1.copy(nodePos[pe[0]]); _v2.copy(nodePos[pe[1]]);
-    _v1.lerp(_v2, gT[i]);
+    // a steady mint lease packet to the primary owner now and then (restrained)
+    if (Math.random() < dt * 0.6) { let o = -1; for (let n = 0; n < N_NODES; n++) if (nodeIsOwner[n]) { o = n; break; } if (o >= 0) spawnPacket(linkIndexOfNode(o), 0, COL.mint, 0.6); }
+  }
+
+  // packets: glide along their link
+  for (let i = 0; i < PKT_MAX; i++) {
+    if (!pActive[i]) continue;
+    if (moving) pT[i] += pSpeed[i] * dt;
+    if (pT[i] >= 1) { pActive[i] = 0; _dummy.scale.setScalar(0.0001); _dummy.position.set(0,-999,0); _dummy.updateMatrix(); pktMesh.setMatrixAt(i, _dummy.matrix); continue; }
+    const s = sats[pLink[i]];
+    const tt = pDir[i] ? 1 - pT[i] : pT[i];
+    _v1.copy(hubCur).lerp(s.cur, tt);
     _dummy.position.copy(_v1);
-    _dummy.scale.setScalar(1.5);
-    _dummy.quaternion.copy(camera.quaternion);
-    _dummy.updateMatrix();
-    gossipMesh.setMatrixAt(i, _dummy.matrix);
-    // colour: cyan normally; mint when streaming toward a re-homed owner (scene 4)
-    gossipMesh.setColorAt(i, COL.cyan);
+    _dummy.scale.setScalar(0.9 + Math.sin(pT[i] * Math.PI) * 0.5);   // swell mid-flight
+    _dummy.rotation.set(time * 1.2 + i, time * 1.4 + i, 0);
+    _dummy.updateMatrix(); pktMesh.setMatrixAt(i, _dummy.matrix);
+    _col.copy(pCol[i]).multiplyScalar(1.5); pktMesh.setColorAt(i, _col);
   }
-  gossipMesh.instanceMatrix.needsUpdate = true;
-  if (gossipMesh.instanceColor) gossipMesh.instanceColor.needsUpdate = true;
+  pktMesh.instanceMatrix.needsUpdate = true;
+  if (pktMesh.instanceColor) pktMesh.instanceColor.needsUpdate = true;
 
-  // ── zombie packet (scene 3 / replay): travels from dead FOCUS, bounces ──
-  if (zombieActive) {
-    _v1.copy(nodePos[FOCUS]); _v2.copy(nodePos[zombieTarget]);
-    if (moving) zombieT += dt * 0.6;
-    if (!zombieBounced && zombieT >= 0.72) { zombieBounced = true; }
-    let tt = zombieBounced ? Math.max(0, 1.44 - zombieT) : zombieT;  // go out then bounce back
-    tt = Math.min(0.78, tt);
-    _v1.lerp(_v2, tt);
-    zombie.position.copy(_v1);
-    zombie.quaternion.copy(camera.quaternion);
-    _col.copy(zombieBounced ? COL.coral : COL.amber);
-    zombieMat.color.copy(_col);
-    zombieMat.opacity = Math.min(1, moving ? 0.9 : 0.9);
-    if (zombieT > 1.9) { if (!moving) { zombieMat.opacity = 0; } else { zombieActive = false; zombieMat.opacity = 0; } }
+  // lease countdown ring (scene 3) at the current (new) owner
+  if (currentScene === 3) {
+    const os = satOfNode(newOwnerNode());
+    leaseRing.position.copy(os.cur); leaseRing.position.y += 0.1;
+    leaseRing.material.opacity += (0.85 - leaseRing.material.opacity) * (moving ? Math.min(1, dt*4) : 1);
+    if (moving) { leaseRing.rotation.z += dt * 1.4; leaseRing.scale.setScalar(0.8 + 0.2 * (0.5 + 0.5 * Math.sin(time * 1.5))); }
+    else leaseRing.scale.setScalar(0.9);
+  } else leaseRing.material.opacity += (0 - leaseRing.material.opacity) * (moving ? Math.min(1, dt*5) : 1);
+
+  // fence gate + zombie packet (scene 3 / replay)
+  if (zActive && zResource >= 0) {
+    const from = satOfNode(FOCUS).cur, to = sats[zResource].cur;
+    _v2.copy(from).lerp(to, 0.58); fenceGate.position.copy(_v2); fenceGate.position.y += 0.1;
+    fenceGate.material.opacity += (0.7 - fenceGate.material.opacity) * (moving ? Math.min(1, dt*4) : 1);
+    if (moving) zT += dt * 0.7;
+    if (!zBounced && zT >= 0.5) zBounced = true;
+    let zt = zBounced ? Math.max(0, 1.0 - zT) : zT; zt = Math.min(0.58, zt);
+    _v3.copy(from).lerp(to, zt); zpkt.position.copy(_v3); zpkt.position.y += 0.1;
+    zpkt.material.color.copy(zBounced ? COL.coral : COL.amber);
+    zpkt.material.opacity = 0.95;
+    if (moving) zpkt.rotation.set(time*2, time*2.3, 0);
+    if (zT > 1.6 && moving) { zActive = false; zpkt.material.opacity = 0; }
   } else {
-    zombieMat.opacity += (0 - zombieMat.opacity) * Math.min(1, dt * 6);
+    zpkt.material.opacity += (0 - zpkt.material.opacity) * (moving ? Math.min(1, dt*6) : 1);
+    fenceGate.material.opacity += (0 - fenceGate.material.opacity) * (moving ? Math.min(1, dt*6) : 1);
   }
 
-  // ── partition plane fade ──
-  planeMat.opacity += (planeTargetOpacity - planeMat.opacity) * (moving ? Math.min(1, dt * 3) : 1);
-
-  // ── camera lerp between scenes ──
-  if (!draggingNow) {
-    camera.position.lerp(camPosTarget, moving ? Math.min(1, dt * 1.6) : 1);
-    controls.target.lerp(camTgtTarget, moving ? Math.min(1, dt * 1.6) : 1);
+  // storage glyph + sealed-log stream (scene 4)
+  if (storage.visible) {
+    const no = newOwnerNode(); const os = satOfNode(no);
+    storage.position.set(os.cur.x + 5.5, os.cur.y + (moving ? Math.sin(time*0.6+2)*0.3 : 0), os.cur.z + 3.5);
+    if (moving && Math.random() < dt * 1.6) { const p = spawnPacket(linkIndexOfNode(no), 1, COL.mint, 0.9); if (p >= 0) pT[p] = 0.0; }
   }
-  controls.update();
+
+  // shock ring (replay crash)
+  if (shockActive && moving) {
+    shockT += dt; const p = shockT / 1.2; shock.scale.setScalar(1 + p * 10);
+    shock.material.opacity = Math.max(0, 1 - p) * 0.85;
+    if (shockT > 1.2) { shockActive = false; shock.material.opacity = 0; }
+  } else if (!shockActive && shock.material.opacity !== 0) shock.material.opacity += (0 - shock.material.opacity) * Math.min(1, dt*6);
+
+  // partition plane fade (scene 5)
+  partition.material.opacity += (partitionTgt - partition.material.opacity) * (moving ? Math.min(1, dt * 3) : 1);
 }
 
-/* detect active drag so camera lerp yields to the user */
-let draggingNow = false;
-controls.addEventListener('start', () => draggingNow = true);
-controls.addEventListener('end', () => draggingNow = false);
+/* ── project 3D anchors to DOM label positions (runs each frame) ─────────── */
+function projectLabels() {
+  const w = window.innerWidth, h = window.innerHeight;
+  _v1.set(0, hubBaseY + hub.position.y + 2.2, 0); diagram.localToWorld(_v1); _v1.project(camera);
+  placeLabel(hubLabel, _v1, w, h, false);
+  for (const s of sats) {
+    _v1.copy(s.cur); _v1.y += 1.0; diagram.localToWorld(_v1); _v1.project(camera);
+    placeLabel(s.dom, _v1, w, h, true);
+    if (s.isNode && s.dotDom) {
+      const n = s.nodeId;
+      const dead = nodeHealth[n] === HEALTH.DEAD, susp = nodeHealth[n] === HEALTH.SUSPECT, stall = nodeStopped[n];
+      const c = stall ? '#6e92b6' : dead ? '#ff4d6d' : susp ? '#ffb800' : nodeIsOwner[n] ? '#00f5a0' : '#00f0ff';
+      s.dotDom.style.background = c; s.dotDom.style.boxShadow = `0 0 7px ${c}`;
+      s.dom.classList.toggle('dim', dead || stall);
+    } else if (!s.isNode) s.dom.classList.toggle('dim', false);
+  }
+}
+function placeLabel(el, ndc, w, h, below) {
+  if (ndc.z > 1) { el.style.opacity = '0'; return; }
+  el.style.opacity = '';
+  const x = (ndc.x * 0.5 + 0.5) * w, y = (-ndc.y * 0.5 + 0.5) * h + (below ? 16 : 0);
+  el.style.transform = `translate(${x}px, ${y}px) translate(-50%, 0)`;
+}
 
-/* ══ main loop (single RAF; FPS probe for graceful degrade) ═══════════════ */
+/* ══ main loop (single RAF; FPS probe → degrade) ══════════════════════════ */
 let last = performance.now();
 let frames = 0, fpsAccum = 0, probed = false;
 function loop(now) {
   if (!running) return;
   requestAnimationFrame(loop);
-  let dt = (now - last) / 1000; last = now;
-  if (dt > 0.1) dt = 0.1;   // clamp after tab-switch
-
+  let dt = (now - last) / 1000; last = now; if (dt > 0.1) dt = 0.1;
   if (replayPhase) stepReplay(now);
   updateVisuals(dt, now * 0.001);
   composer.render();
-
-  // one-time perf probe over first ~90 frames → degrade if slow
+  projectLabels();
   if (!probed) {
     frames++; fpsAccum += dt;
     if (frames >= 90) {
       probed = true;
-      const avgFps = frames / fpsAccum;
-      if (avgFps < 45) {
-        N_GOSSIP = 26; buildGossip(N_GOSSIP);
-        bloom.strength = 0.5; bloom.radius = 0.4;
-        renderer.setPixelRatio(Math.min(PR, 1.25));
-        composer.setPixelRatio(Math.min(PR, 1.25));
-        starMat.opacity = 0.35;
+      if (frames / fpsAccum < 45) {
+        bloomBase = 0.4; bloomOsc = 0.03; bloom.strength = 0.4; bloom.radius = 0.5;
+        renderer.setPixelRatio(Math.min(PR, 1.25)); composer.setPixelRatio(Math.min(PR, 1.25));
+        starMat.opacity = 0.3;
+        PKT_MAX = 12; buildPackets(PKT_MAX); seedScenePackets(currentScene);
       }
     }
   }
@@ -1360,19 +1283,11 @@ function loop(now) {
 /* ══ boot ═════════════════════════════════════════════════════════════════ */
 resetSim();
 applyScene(0);
-// expose a readiness flag for headless QA
 window.__meshReady = false;
-function finishBoot() {
-  document.getElementById('boot').classList.add('gone');
-  window.__meshReady = true;
-}
-if (REDUCED) {
-  renderOnce(); requestAnimationFrame(finishBoot);
-} else {
-  // render a couple of frames before revealing, so the first paint is composed
-  updateVisuals(0.016, performance.now() * 0.001); composer.render();
-  requestAnimationFrame(() => { finishBoot(); last = performance.now(); loop(last); });
-}
+window.__nodeSample = () => { _sample.copy(sats[0].cur); diagram.localToWorld(_sample); return { x: _sample.x, y: _sample.y, z: _sample.z }; };
+function finishBoot() { document.getElementById('boot').classList.add('gone'); window.__meshReady = true; }
+if (REDUCED) { renderOnce(); requestAnimationFrame(finishBoot); }
+else { updateVisuals(0.016, performance.now() * 0.001); composer.render(); projectLabels(); requestAnimationFrame(() => { finishBoot(); last = performance.now(); loop(last); }); }
 </script>
 </body>
 </html>
