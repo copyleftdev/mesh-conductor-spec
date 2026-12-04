@@ -30,7 +30,7 @@ externalize/replay, a side-effecting action with an idempotency key, and a healt
 - **Platform operator:** runs the conductor cluster, reads the owner map and lease ledger.
 - **Adapter author:** wires a domain in through the four-method surface above.
 
-The **Kalshi order-gateway** is the intended FIRST adapter (one gateway node acts per market so two
+The **trading order-gateway** is the intended FIRST adapter (one gateway node acts per market so two
 nodes never place conflicting orders) and motivates the fenced-lease design — but it is NOT built in
 this repo. This repo is the spec the gateway will pin to.
 
@@ -96,7 +96,7 @@ PRD version and an ADR under `docs/decisions/adr/`.
 | M0 | This spec | `python3 tools/check.py` green, owner review |
 | M1 | Safety model + reference oracle: TLA+ matrix, seeded DST, locked numbers, schemas | `tools/check.py` S1-S5 green; TLC matrix matches `tla/models.yaml` |
 | M2 | Reference implementation (separate repo) pinned to this spec | impl diffed against `tools/ref`; eval gates E1-E3 |
-| M3 | First adapter: Kalshi order-gateway (separate repo) | adapter run under the conductor; no double-act in fault injection |
+| M3 | First adapter: trading order-gateway (separate repo) | adapter run under the conductor; no double-act in fault injection |
 
 ## 7. Headline safety
 
@@ -116,4 +116,4 @@ See `docs/decisions/OPEN-QUESTIONS.md`.
 ## 9. Changes
 
 v0.1: initial spec. MBR/RTE/LSE/STE/QRM families; TLA+ model with AtMostOneLease and NoOrphan as
-headline invariants; Kalshi order-gateway named as the first future adapter.
+headline invariants; trading order-gateway named as the first future adapter.

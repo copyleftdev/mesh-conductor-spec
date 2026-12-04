@@ -5,7 +5,7 @@ Status: accepted, 2026-12-03.
 ## Context
 
 mesh-conductor must guarantee exactly one actor per work-unit key across node failures and network
-partitions, with no human in the loop. The motivating first adapter is a Kalshi order-gateway where
+partitions, with no human in the loop. The motivating first adapter is a trading order-gateway where
 two nodes acting on one market would place conflicting orders.
 
 ## Decision

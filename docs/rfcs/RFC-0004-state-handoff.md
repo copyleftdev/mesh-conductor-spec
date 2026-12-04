@@ -24,7 +24,7 @@ The conductor is domain-agnostic. An adapter supplies exactly four things:
    `op_id` so replay is a no-op if it already happened.
 4. **Health probe** — the signal the gossip layer reads (RFC-0001).
 
-The **Kalshi order-gateway** is the first intended adapter: the key is a market, the action is an
+A **trading order-gateway** is the first intended adapter: the key is a market, the action is an
 order placement carrying the fence as the idempotency key, so a stale gateway's late order is
 rejected downstream. It is specified here only as the motivating adapter; it is built in its own
 repo, pinned to this spec.

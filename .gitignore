@@ -4,3 +4,6 @@
 __pycache__/
 tla/states/
 *.pyc
+
+# pending a workflow-scoped gh token to push (gh auth refresh -s workflow)
+.github/workflows/ci.yml
